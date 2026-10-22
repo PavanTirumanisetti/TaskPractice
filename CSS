@@ -1,1 +1,5 @@
-I’d like to refer Nadendla Harshitha for suitable MERN/Full-Stack Developer opportunities. She has hands-on experience with React, Node.js, Express.js, MongoDB, Python, and Flask, along with relevant academic projects.
+I have three batch files that are used to process three input files as part of a single workflow. Currently, if any one of the input files is 0 KB (empty), the entire process stops, and the workflow does not complete.
+
+Please analyze all three batch files and identify where the changes need to be made so that the process can continue smoothly even if any of the input files is 0 KB. The empty input file should be skipped without interrupting the workflow, while the remaining non-empty input files should be processed as usual.
+
+Please provide the updated batch file code and clearly explain what changes are required and where they should be implemented, ensuring that the overall workflow completes successfully even when one or more input files are empty.
