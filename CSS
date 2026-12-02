@@ -1,5 +1,5 @@
 Sub Button8_Click()
-    
+
     Dim wsDeals As Worksheet
     Dim wsDebt As Worksheet
     Dim lastRowDeals As Long
@@ -11,119 +11,118 @@ Sub Button8_Click()
     Dim issueDate As Variant
     Dim maturityDate As Variant
     Dim interestRate As Double
-    
+    Dim arr As Variant
+
     Application.ScreenUpdating = False
     Application.Calculation = xlCalculationManual
     Application.EnableEvents = False
-    
+
     On Error GoTo CleanUp
-    
+
     Set wsDeals = ThisWorkbook.Sheets("Deals")
     Set wsDebt = ThisWorkbook.Sheets("Debt instruments")
-    
-    ' Clear previous data in Debt Instruments (keep header rows 1-9)
-    If wsDebt.Cells(wsDebt.Rows.Count, "A").End(xlUp).Row > 9 Then
-        wsDebt.Range("A10:Z" & wsDebt.Cells(wsDebt.Rows.Count, "A").End(xlUp).Row).ClearContents
+
+    ' Clear old data starting from row 9
+    If wsDebt.Cells(wsDebt.Rows.Count, "B").End(xlUp).Row >= 9 Then
+        wsDebt.Range("A9:Z" & wsDebt.Cells(wsDebt.Rows.Count, "B").End(xlUp).Row).ClearContents
     End If
-    
+
     lastRowDeals = wsDeals.Cells(wsDeals.Rows.Count, "K").End(xlUp).Row
-    
-    ' Dictionary to collect unique Entity Reconciliation Reference (Column K)
-    ' Key = Reference
-    ' Item = Array(Sum of LB (Col I), First Issue Date (Col L), First Maturity Date (Col M), Max Interest Rate (Col Q))
+
+    ' Dictionary: Key = Entity Reconciliation Reference (Col K)
+    ' Item = Array(Sum of LB, First Issue Date, First Maturity Date, Max Interest Rate)
     Set dict = CreateObject("Scripting.Dictionary")
-    
+
     '--------------------------------------------------
-    ' 1. Filter & Aggregate from Deals sheet
-    '    Only Ord (Column F) = 366, 368, 372
+    ' Collect & Aggregate data (Ord = 366 / 368 / 372)
     '--------------------------------------------------
-    For i = 2 To lastRowDeals          ' assuming header is row 1
-        
+    For i = 2 To lastRowDeals
+
         If wsDeals.Cells(i, "F").Value = 366 Or _
            wsDeals.Cells(i, "F").Value = 368 Or _
            wsDeals.Cells(i, "F").Value = 372 Then
-            
+
             ref = Trim(CStr(wsDeals.Cells(i, "K").Value))
-            
+
             If ref <> "" Then
-                
-                amount = Val(wsDeals.Cells(i, "I").Value)          ' LB amount
+
+                amount = Val(wsDeals.Cells(i, "I").Value)          ' LB (Amount)
                 issueDate = wsDeals.Cells(i, "L").Value            ' Contract Effective Date
                 maturityDate = wsDeals.Cells(i, "M").Value         ' Contract Expiry Date
                 interestRate = Val(wsDeals.Cells(i, "Q").Value)    ' Interest Rate
-                
+
                 If Not dict.Exists(ref) Then
-                    ' First occurrence
                     dict.Add ref, Array(amount, issueDate, maturityDate, interestRate)
                 Else
-                    ' Duplicate → Aggregate Amount, keep first dates, take MAX interest rate
-                    Dim arr As Variant
                     arr = dict(ref)
-                    
-                    arr(0) = arr(0) + amount                       ' Sum of LB
-                    ' arr(1) and arr(2) already contain the FIRST occurrence – keep them
-                    If interestRate > arr(3) Then arr(3) = interestRate   ' Highest rate
-                    
+                    arr(0) = arr(0) + amount                       ' Aggregate Amount
+                    ' Keep first occurrence of dates (arr(1) & arr(2))
+                    If interestRate > arr(3) Then arr(3) = interestRate  ' Highest rate
                     dict(ref) = arr
                 End If
             End If
         End If
     Next i
-    
+
     '--------------------------------------------------
-    ' 2. Write to Debt Instruments sheet
+    ' Write to Debt Instruments sheet (starting from row 9)
     '--------------------------------------------------
-    destRow = 10   ' Data starts from row 10 (as per your template)
-    
+    destRow = 9
+
     For Each key In dict.Keys
-        
-        Dim data As Variant
-        data = dict(key)
-        
-        ' Column A – Serial number (optional – leave blank or auto-number)
-        ' wsDebt.Cells(destRow, "A").Value = destRow - 9
-        
-        ' Column B – Static "QAR"
+
+        arr = dict(key)
+
+        ' Column B - Static "QAR"
         wsDebt.Cells(destRow, "B").Value = "QAR"
-        
-        ' Column C – Static "Qatar Central Bank"
+
+        ' Column C - Static "Qatar Central Bank"
         wsDebt.Cells(destRow, "C").Value = "Qatar Central Bank"
-        
-        ' Column F – Static "Bond"
+
+        ' Column F - Static "Bond"
         wsDebt.Cells(destRow, "F").Value = "Bond"
-        
-        ' Column G – Static "Government Securities"
+
+        ' Column G - Static "Government Securities"
         wsDebt.Cells(destRow, "G").Value = "Government Securities"
-        
-        ' Column L – Aggregated Amount (from Col I of Deals)
-        wsDebt.Cells(destRow, "L").Value = data(0)
-        
-        ' Column Q – First matching Issue / Effective Date (Col L of Deals)
-        wsDebt.Cells(destRow, "Q").Value = data(1)
-        
-        ' Column R – First matching Maturity / Expiry Date (Col M of Deals)
-        wsDebt.Cells(destRow, "R").Value = data(2)
-        
-        ' Column S – Highest Interest Rate (Col Q of Deals)
-        wsDebt.Cells(destRow, "S").Value = data(3)
-        
-        ' Optional formatting (you can adjust as needed)
-        wsDebt.Cells(destRow, "L").NumberFormat = "#,##0.00"
-        wsDebt.Cells(destRow, "S").NumberFormat = "0.00"
-        
+
+        ' Column L - Aggregated Amount (QAR)
+        With wsDebt.Cells(destRow, "L")
+            .Value = arr(0)
+            .NumberFormat = "#,##0.00"
+        End With
+
+        ' Column Q - First Issue Date
+        With wsDebt.Cells(destRow, "Q")
+            .Value = arr(1)
+            .NumberFormat = "m/d/yyyy"
+        End With
+
+        ' Column R - First Maturity Date
+        With wsDebt.Cells(destRow, "R")
+            .Value = arr(2)
+            .NumberFormat = "m/d/yyyy"
+        End With
+
+        ' Column S - Highest Interest Rate (optional - uncomment if needed)
+        ' With wsDebt.Cells(destRow, "S")
+        '     .Value = arr(3)
+        '     .NumberFormat = "0.00"
+        ' End With
+
         destRow = destRow + 1
     Next key
-    
-    MsgBox "Debt Instruments sheet populated successfully!" & vbCrLf & _
-           "Unique references processed: " & dict.Count, vbInformation
-    
+
+    MsgBox "Debt Instruments populated successfully!" & vbCrLf & _
+           "Unique references: " & dict.Count & vbCrLf & _
+           "Data starts from row 9", vbInformation
+
 CleanUp:
     Application.ScreenUpdating = True
     Application.Calculation = xlCalculationAutomatic
     Application.EnableEvents = True
-    
+
     If Err.Number <> 0 Then
         MsgBox "Error " & Err.Number & ": " & Err.Description, vbCritical
     End If
-    
+
 End Sub
