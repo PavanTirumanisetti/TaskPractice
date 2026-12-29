@@ -62,7 +62,7 @@ Sub Populate_101_Loans()
             ws101.Cells(targetRow101, "B").Value = serial101
             ws101.Cells(targetRow101, "C").Value = wsSource.Cells(i, "C").Value
             ws101.Cells(targetRow101, "D").Value = wsSource.Cells(i, "D").Value
-            ws101.Cells(targetRow101, "E").Value = wsSource.Cells(i, "E").Value
+            ws101.Cells(targetRow101, "E").Value = MapCurrencyCode(wsSource.Cells(i, "E").Value)
             
             '----- Column F: Map Code → Name in English -----
             codeVal = Trim(CStr(wsSource.Cells(i, "F").Value & ""))
@@ -75,15 +75,15 @@ Sub Populate_101_Loans()
             '----- Column G: Map Code → Name in English -----
             codeVal = Trim(CStr(wsSource.Cells(i, "G").Value & ""))
             Select Case codeVal
-                Case "1":  ws101.Cells(targetRow101, "G").Value = "Capital Finance"
-                Case "2":  ws101.Cells(targetRow101, "G").Value = "Working capital finance"
-                Case "3":  ws101.Cells(targetRow101, "G").Value = "Project Finance"
-                Case "4":  ws101.Cells(targetRow101, "G").Value = "Invoices and procurement finance"
-                Case "5":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Purchase)"
-                Case "6":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Construction)"
-                Case "7":  ws101.Cells(targetRow101, "G").Value = "Real Estate maintenance and rehabilitation"
-                Case "8":  ws101.Cells(targetRow101, "G").Value = "Finance of local companies shares"
-                Case "9":  ws101.Cells(targetRow101, "G").Value = "Subscription local companies’ capital increase"
+                Case "01":  ws101.Cells(targetRow101, "G").Value = "Capital Finance"
+                Case "02":  ws101.Cells(targetRow101, "G").Value = "Working capital finance"
+                Case "03":  ws101.Cells(targetRow101, "G").Value = "Project Finance"
+                Case "04":  ws101.Cells(targetRow101, "G").Value = "Invoices and procurement finance"
+                Case "05":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Purchase)"
+                Case "06":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Construction)"
+                Case "07":  ws101.Cells(targetRow101, "G").Value = "Real Estate maintenance and rehabilitation"
+                Case "08":  ws101.Cells(targetRow101, "G").Value = "Finance of local companies shares"
+                Case "09":  ws101.Cells(targetRow101, "G").Value = "Subscription local companies’ capital increase"
                 Case "10": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Cars"
                 Case "11": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Other Types"
                 Case "12": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Private Expenses"
@@ -108,33 +108,28 @@ Sub Populate_101_Loans()
             End Select
             
             '----- Column J: If null then Refresh!E8 + 1 -----
-            tempVal = wsSource.Cells(i, "I").Value   ' Source I was going to J originally? Adjust if needed
-            ' Looking at original: Source H went to I, and then J/K were set to "NULL"
-            ' But you said Column J → if null then Refresh!E8 + 1
-            ' I will apply the null check on the value that was being written to J
-            If IsEmpty(tempVal) Or Trim(CStr(tempVal & "")) = "" Or UCase(Trim(CStr(tempVal))) = "NULL" Then
-                ws101.Cells(targetRow101, "J").Value = ThisWorkbook.Worksheets("Refresh").Range("E8").Value + 1
-            Else
-                ws101.Cells(targetRow101, "J").Value = tempVal
+            tempVal = "NULL"   ' keep original behaviour (always treat as null for now)
+            If IsNullOrEmpty(tempVal) Then
+                ws101.Cells(targetRow101, "J").Value = GetDateOrDefault(tempVal)
+                ws101.Cells(targetRow101, "J").NumberFormat = "DD/MM/YYYY"
             End If
             
             '----- Column K: If null then 0 -----
-            ' Original had J and K as "NULL". Applying null logic here.
-            ws101.Cells(targetRow101, "K").Value = 0   ' As per your instruction "If it is null then 0"
+            ws101.Cells(targetRow101, "K").Value = 0
             
             '----- Columns L, M, N from Split of Source J -----
             ' L = p1 (mapped)
             codeVal = Trim(p1)
             Select Case codeVal
-                Case "1":  ws101.Cells(targetRow101, "L").Value = "Customer Activity Revenue"
-                Case "2":  ws101.Cells(targetRow101, "L").Value = "Project payments"
-                Case "3":  ws101.Cells(targetRow101, "L").Value = "Extract Payments"
-                Case "4":  ws101.Cells(targetRow101, "L").Value = "Rents"
-                Case "5":  ws101.Cells(targetRow101, "L").Value = "Real Estate Sale Revenues"
-                Case "6":  ws101.Cells(targetRow101, "L").Value = "Share sale revenues"
-                Case "7":  ws101.Cells(targetRow101, "L").Value = "Share dividend revenue"
-                Case "8":  ws101.Cells(targetRow101, "L").Value = "Salaries"
-                Case "9":  ws101.Cells(targetRow101, "L").Value = "Cheques"
+                Case "01":  ws101.Cells(targetRow101, "L").Value = "Customer Activity Revenue"
+                Case "02":  ws101.Cells(targetRow101, "L").Value = "Project payments"
+                Case "03":  ws101.Cells(targetRow101, "L").Value = "Extract Payments"
+                Case "04":  ws101.Cells(targetRow101, "L").Value = "Rents"
+                Case "05":  ws101.Cells(targetRow101, "L").Value = "Real Estate Sale Revenues"
+                Case "06":  ws101.Cells(targetRow101, "L").Value = "Share sale revenues"
+                Case "07":  ws101.Cells(targetRow101, "L").Value = "Share dividend revenue"
+                Case "08":  ws101.Cells(targetRow101, "L").Value = "Salaries"
+                Case "09":  ws101.Cells(targetRow101, "L").Value = "Cheques"
                 Case "10": ws101.Cells(targetRow101, "L").Value = "Others"
                 Case "11": ws101.Cells(targetRow101, "L").Value = "None"
                 Case "12": ws101.Cells(targetRow101, "L").Value = "Supplies"
@@ -149,22 +144,22 @@ Sub Populate_101_Loans()
                 Case Else: ws101.Cells(targetRow101, "M").Value = p2
             End Select
             
-            ' N = p3 (no mapping mentioned)
-            ws101.Cells(targetRow101, "N").Value = p3
+            ' N = p3 (remove decimals / null → 0)
+            ws101.Cells(targetRow101, "N").Value = GetNumberOrZero(p3)
             
             '----- Remaining columns (O onwards) -----
             ' Column O: Map Source K
             codeVal = Trim(CStr(wsSource.Cells(i, "K").Value & ""))
             Select Case codeVal
-                Case "1":  ws101.Cells(targetRow101, "O").Value = "Agriculture, Forestry and Fishing"
-                Case "2":  ws101.Cells(targetRow101, "O").Value = "Mining and Quarrying"
-                Case "3":  ws101.Cells(targetRow101, "O").Value = "Manufacturing"
-                Case "4":  ws101.Cells(targetRow101, "O").Value = "Electricity, Gas, Steam and Air Conditioning Supply"
-                Case "5":  ws101.Cells(targetRow101, "O").Value = "Water Supply; Sewerage, Waste Management and Remediation Activities"
-                Case "6":  ws101.Cells(targetRow101, "O").Value = "Construction"
-                Case "7":  ws101.Cells(targetRow101, "O").Value = "Wholesale and Retail Trade; Repair of Motor Vehicles and Motorcycles"
-                Case "8":  ws101.Cells(targetRow101, "O").Value = "Transportation and Storage"
-                Case "9":  ws101.Cells(targetRow101, "O").Value = "Accommodation and Food Service Activities"
+                Case "01":  ws101.Cells(targetRow101, "O").Value = "Agriculture, Forestry and Fishing"
+                Case "02":  ws101.Cells(targetRow101, "O").Value = "Mining and Quarrying"
+                Case "03":  ws101.Cells(targetRow101, "O").Value = "Manufacturing"
+                Case "04":  ws101.Cells(targetRow101, "O").Value = "Electricity, Gas, Steam and Air Conditioning Supply"
+                Case "05":  ws101.Cells(targetRow101, "O").Value = "Water Supply; Sewerage, Waste Management and Remediation Activities"
+                Case "06":  ws101.Cells(targetRow101, "O").Value = "Construction"
+                Case "07":  ws101.Cells(targetRow101, "O").Value = "Wholesale and Retail Trade; Repair of Motor Vehicles and Motorcycles"
+                Case "08":  ws101.Cells(targetRow101, "O").Value = "Transportation and Storage"
+                Case "09":  ws101.Cells(targetRow101, "O").Value = "Accommodation and Food Service Activities"
                 Case "10": ws101.Cells(targetRow101, "O").Value = "Information and Communication"
                 Case "11": ws101.Cells(targetRow101, "O").Value = "Financial and Insurance Activities"
                 Case "12": ws101.Cells(targetRow101, "O").Value = "Real Estate Activities"
@@ -181,15 +176,28 @@ Sub Populate_101_Loans()
             End Select
             
             ws101.Cells(targetRow101, "P").Value = wsSource.Cells(i, "L").Value
-            ws101.Cells(targetRow101, "Q").Value = wsSource.Cells(i, "N").Value
-            ws101.Cells(targetRow101, "R").Value = wsSource.Cells(i, "M").Value
-            ws101.Cells(targetRow101, "S").Value = wsSource.Cells(i, "P").Value
-            ws101.Cells(targetRow101, "T").Value = wsSource.Cells(i, "O").Value
-            ws101.Cells(targetRow101, "U").Value = wsSource.Cells(i, "Q").Value
-            ws101.Cells(targetRow101, "V").Value = wsSource.Cells(i, "R").Value
-            ws101.Cells(targetRow101, "W").Value = wsSource.Cells(i, "S").Value
-            ws101.Cells(targetRow101, "X").Value = wsSource.Cells(i, "T").Value
-            ws101.Cells(targetRow101, "Y").Value = wsSource.Cells(i, "U").Value
+            
+            '----- Columns Q / R / S / T  (remove decimals + null → 0) -----
+            ws101.Cells(targetRow101, "Q").Value = GetNumberOrZero(wsSource.Cells(i, "N").Value)
+            ws101.Cells(targetRow101, "R").Value = GetNumberOrZero(wsSource.Cells(i, "M").Value)
+            ws101.Cells(targetRow101, "S").Value = GetNumberOrZero(wsSource.Cells(i, "P").Value)
+            ws101.Cells(targetRow101, "T").Value = GetNumberOrZero(wsSource.Cells(i, "O").Value)
+            
+            '----- Columns U / V / W / X  (date format + null → Refresh!E8+1) -----
+            ws101.Cells(targetRow101, "U").Value = GetDateOrDefault(wsSource.Cells(i, "Q").Value)
+            ws101.Cells(targetRow101, "U").NumberFormat = "DD/MM/YYYY"
+            
+            ws101.Cells(targetRow101, "V").Value = GetDateOrDefault(wsSource.Cells(i, "R").Value)
+            ws101.Cells(targetRow101, "V").NumberFormat = "DD/MM/YYYY"
+            
+            ws101.Cells(targetRow101, "W").Value = GetDateOrDefault(wsSource.Cells(i, "S").Value)
+            ws101.Cells(targetRow101, "W").NumberFormat = "DD/MM/YYYY"
+            
+            ws101.Cells(targetRow101, "X").Value = GetDateOrDefault(wsSource.Cells(i, "T").Value)
+            ws101.Cells(targetRow101, "X").NumberFormat = "DD/MM/YYYY"
+            
+            '----- Column Y (remove decimals + null → 0) -----
+            ws101.Cells(targetRow101, "Y").Value = GetNumberOrZero(wsSource.Cells(i, "U").Value)
             
             '----- Column Z: Map Source V -----
             codeVal = Trim(CStr(wsSource.Cells(i, "V").Value & ""))
@@ -207,7 +215,6 @@ Sub Populate_101_Loans()
             ws101.Cells(targetRow101, "AB").Value = wsSource.Cells(i, "X").Value
             
             '----- Columns AC / AD / AE from Split of Source Y -----
-            ' AC mapped
             codeVal = Trim(y1)
             Select Case codeVal
                 Case "1": ws101.Cells(targetRow101, "AC").Value = "Less than three months"
@@ -232,10 +239,16 @@ Sub Populate_101_Loans()
             End Select
             
             '----- Columns AG to AL from Split of Source AA -----
-            ws101.Cells(targetRow101, "AG").Value = aa1
-            ws101.Cells(targetRow101, "AH").Value = aa2
-            ws101.Cells(targetRow101, "AI").Value = aa3
-            ws101.Cells(targetRow101, "AJ").Value = aa4
+            ' AG (remove decimals + null → 0)
+            ws101.Cells(targetRow101, "AG").Value = GetNumberOrZero(aa1)
+            
+            ' AH (date format + null → Refresh!E8+1)
+            ws101.Cells(targetRow101, "AH").Value = GetDateOrDefault(aa2)
+            ws101.Cells(targetRow101, "AH").NumberFormat = "DD/MM/YYYY"
+            
+            ' AI / AJ (remove decimals + null → 0)
+            ws101.Cells(targetRow101, "AI").Value = GetNumberOrZero(aa3)
+            ws101.Cells(targetRow101, "AJ").Value = GetNumberOrZero(aa4)
             
             ' AK = aa5  →  If NULL then No / If Y then Yes / if N then No
             codeVal = UCase(Trim(aa5))
@@ -251,6 +264,7 @@ Sub Populate_101_Loans()
                 Case "1": ws101.Cells(targetRow101, "AL").Value = "No change in the rate"
                 Case "2": ws101.Cells(targetRow101, "AL").Value = "Decrease in interest rate"
                 Case "3": ws101.Cells(targetRow101, "AL").Value = "Stop interest calculation"
+                Case "NULL": ws101.Cells(targetRow101, "AL").Value = "No change in the rate"
                 Case Else: ws101.Cells(targetRow101, "AL").Value = aa6
             End Select
             
@@ -265,7 +279,8 @@ Sub Populate_101_Loans()
                 Case Else: ws101.Cells(targetRow101, "AM").Value = wsSource.Cells(i, "AB").Value
             End Select
             
-            ws101.Cells(targetRow101, "AN").Value = wsSource.Cells(i, "AC").Value
+            '----- Column AN (remove decimals + null → 0) -----
+            ws101.Cells(targetRow101, "AN").Value = GetNumberOrZero(wsSource.Cells(i, "AC").Value)
             
             '----- Column AO: If Y then Yes / if N then No -----
             codeVal = UCase(Trim(CStr(wsSource.Cells(i, "AD").Value & "")))
@@ -320,7 +335,10 @@ Sub Populate_101_Loans()
             End Select
             
             ws101.Cells(targetRow101, "AZ").Value = wsSource.Cells(i, "AO").Value
-            ws101.Cells(targetRow101, "BA").Value = wsSource.Cells(i, "AP").Value
+            
+            '----- Column BA (remove decimals + null → 0) -----
+            ws101.Cells(targetRow101, "BA").Value = GetNumberOrZero(wsSource.Cells(i, "AP").Value)
+            
             ws101.Cells(targetRow101, "BB").Value = wsSource.Cells(i, "AQ").Value
             ws101.Cells(targetRow101, "BC").Value = wsSource.Cells(i, "AR").Value
             ws101.Cells(targetRow101, "BD").Value = wsSource.Cells(i, "AS").Value
@@ -328,7 +346,10 @@ Sub Populate_101_Loans()
             ws101.Cells(targetRow101, "BF").Value = wsSource.Cells(i, "AU").Value
             ws101.Cells(targetRow101, "BG").Value = wsSource.Cells(i, "AV").Value
             ws101.Cells(targetRow101, "BH").Value = wsSource.Cells(i, "AW").Value
-            ws101.Cells(targetRow101, "BI").Value = wsSource.Cells(i, "AX").Value
+            
+            '----- Column BI (remove decimals + null → 0) -----
+            ws101.Cells(targetRow101, "BI").Value = GetNumberOrZero(wsSource.Cells(i, "AX").Value)
+            
             ws101.Cells(targetRow101, "BJ").Value = wsSource.Cells(i, "AY").Value
             
             '----- Columns BK & BL: Static -----
@@ -351,6 +372,48 @@ Sub Populate_101_Loans()
     
     MsgBox "101-Loans data populated successfully!", vbInformation
 End Sub
+
+
+'==============================================================================
+' Helper: check empty / blank / "NULL"
+'==============================================================================
+Private Function IsNullOrEmpty(val As Variant) As Boolean
+    IsNullOrEmpty = IsEmpty(val) Or IsError(val) Or _
+                    Trim(CStr(val & "")) = "" Or _
+                    UCase(Trim(CStr(val))) = "NULL"
+End Function
+
+
+'==============================================================================
+' Helper: return date (or Refresh!E8 + 1 when null)
+'==============================================================================
+Private Function GetDateOrDefault(val As Variant) As Date
+    If IsNullOrEmpty(val) Then
+        GetDateOrDefault = CDate(ThisWorkbook.Worksheets("Refresh").Range("E8").Value) + 1
+    Else
+        On Error Resume Next
+        GetDateOrDefault = CDate(val)
+        If Err.Number <> 0 Then
+            GetDateOrDefault = CDate(ThisWorkbook.Worksheets("Refresh").Range("E8").Value) + 1
+        End If
+        On Error GoTo 0
+    End If
+End Function
+
+
+'==============================================================================
+' Helper: remove decimals + null → 0
+'==============================================================================
+Private Function GetNumberOrZero(val As Variant) As Double
+    If IsNullOrEmpty(val) Then
+        GetNumberOrZero = 0
+    Else
+        On Error Resume Next
+        GetNumberOrZero = Round(CDbl(val), 0)
+        If Err.Number <> 0 Then GetNumberOrZero = 0
+        On Error GoTo 0
+    End If
+End Function
 
 
 '==============================================================================
@@ -448,4 +511,190 @@ Function SplitColon(ByVal src As Variant, ByVal numParts As Long) As String()
     Next i
     
     SplitColon = result
+End Function
+
+
+'==============================================================================
+' Currency code to full name mapper
+'==============================================================================
+Private Function MapCurrencyCode(currencyCode As String) As String
+    Select Case UCase(Trim(currencyCode))
+        Case "AFN": MapCurrencyCode = "Afghani"
+        Case "DZD": MapCurrencyCode = "Algerian Dinar"
+        Case "ARS": MapCurrencyCode = "Argentine Peso"
+        Case "AMD": MapCurrencyCode = "Armenian Dram"
+        Case "AWG": MapCurrencyCode = "Aruban Florin"
+        Case "AUD": MapCurrencyCode = "Australian Dollar"
+        Case "AZN": MapCurrencyCode = "Azerbaijan Manat"
+        Case "BSD": MapCurrencyCode = "Bahamian Dollar"
+        Case "BHD": MapCurrencyCode = "Bahraini Dinar"
+        Case "THB": MapCurrencyCode = "Baht"
+        Case "BBD": MapCurrencyCode = "Barbados Dollar"
+        Case "BYN": MapCurrencyCode = "Belarusian Ruble"
+        Case "BZD": MapCurrencyCode = "Belize Dollar"
+        Case "BMD": MapCurrencyCode = "Bermudian Dollar"
+        Case "BOB": MapCurrencyCode = "Boliviano"
+        Case "VEF": MapCurrencyCode = "Bolivar Soberano (VED)"
+        Case "VES": MapCurrencyCode = "Bolivar Soberano (VES)"
+        Case "BRL": MapCurrencyCode = "Brazilian Real"
+        Case "BND": MapCurrencyCode = "Brunei Dollar"
+        Case "BGN": MapCurrencyCode = "Bulgarian Lev"
+        Case "BIF": MapCurrencyCode = "Burundi Franc"
+        Case "XOF": MapCurrencyCode = "CFA Franc BCEAO"
+        Case "XAF": MapCurrencyCode = "CFA Franc BEAC"
+        Case "XPF": MapCurrencyCode = "CFP Franc"
+        Case "CVE": MapCurrencyCode = "Cabo Verde Escudo"
+        Case "CAD": MapCurrencyCode = "Canadian Dollar"
+        Case "GYD": MapCurrencyCode = "Guyana Dollar"
+        Case "KYD": MapCurrencyCode = "Cayman Islands Dollar"
+        Case "CLP": MapCurrencyCode = "Chilean Peso"
+        Case "COP": MapCurrencyCode = "Colombian Peso"
+        Case "KMF": MapCurrencyCode = "Comorian Franc"
+        Case "CDF": MapCurrencyCode = "Congolese Franc"
+        Case "BAM": MapCurrencyCode = "Convertible Mark"
+        Case "NIO": MapCurrencyCode = "Cordoba Oro"
+        Case "CRC": MapCurrencyCode = "Costa Rican Colon"
+        Case "CUP": MapCurrencyCode = "Cuban Peso"
+        Case "CZK": MapCurrencyCode = "Czech Koruna"
+        Case "GMD": MapCurrencyCode = "Dalasi"
+        Case "DKK": MapCurrencyCode = "Danish Krone"
+        Case "MKD": MapCurrencyCode = "Denar"
+        Case "DJF": MapCurrencyCode = "Djibouti Franc"
+        Case "ERN": MapCurrencyCode = "Nakfa"
+        Case "DOP": MapCurrencyCode = "Dominican Peso"
+        Case "VND": MapCurrencyCode = "Dong"
+        Case "XCD": MapCurrencyCode = "East Caribbean Dollar"
+        Case "EGP": MapCurrencyCode = "Egyptian Pound"
+        Case "SVC": MapCurrencyCode = "El Salvador Colon"
+        Case "ETB": MapCurrencyCode = "Ethiopian Birr"
+        Case "EUR": MapCurrencyCode = "Euro"
+        Case "FKP": MapCurrencyCode = "Falkland Islands Pound"
+        Case "FJD": MapCurrencyCode = "Fiji Dollar"
+        Case "HUF": MapCurrencyCode = "Forint"
+        Case "GHS": MapCurrencyCode = "Ghana Cedi"
+        Case "GIP": MapCurrencyCode = "Gibraltar Pound"
+        Case "HTG": MapCurrencyCode = "Gourde"
+        Case "PYG": MapCurrencyCode = "Guarani"
+        Case "GNF": MapCurrencyCode = "Guinean Franc"
+        Case "GTQ": MapCurrencyCode = "Quetzal"
+        Case "HKD": MapCurrencyCode = "Hong Kong Dollar"
+        Case "UAH": MapCurrencyCode = "Hryvnia"
+        Case "ISK": MapCurrencyCode = "Iceland Krona"
+        Case "INR": MapCurrencyCode = "Indian Rupee"
+        Case "IRR": MapCurrencyCode = "Iranian Rial"
+        Case "IQD": MapCurrencyCode = "Iraqi Dinar"
+        Case "JMD": MapCurrencyCode = "Jamaican Dollar"
+        Case "JOD": MapCurrencyCode = "Jordanian Dinar"
+        Case "KES": MapCurrencyCode = "Kenyan Shilling"
+        Case "PGK": MapCurrencyCode = "Kina"
+        Case "KWD": MapCurrencyCode = "Kuwaiti Dinar"
+        Case "AOA": MapCurrencyCode = "Kwanza"
+        Case "MMK": MapCurrencyCode = "Kyat"
+        Case "LAK": MapCurrencyCode = "Lao Kip"
+        Case "GEL": MapCurrencyCode = "Lari"
+        Case "LBP": MapCurrencyCode = "Lebanese Pound"
+        Case "ALL": MapCurrencyCode = "Lek"
+        Case "HNL": MapCurrencyCode = "Lempira"
+        Case "SLE": MapCurrencyCode = "Leone"
+        Case "LRD": MapCurrencyCode = "Liberian Dollar"
+        Case "LYD": MapCurrencyCode = "Libyan Dinar"
+        Case "SHP": MapCurrencyCode = "Saint Helena Pound"
+        Case "LSL": MapCurrencyCode = "Loti"
+        Case "SZL": MapCurrencyCode = "Lilangeni"
+        Case "MGA": MapCurrencyCode = "Malagasy Ariary"
+        Case "MWK": MapCurrencyCode = "Malawi Kwacha"
+        Case "MYR": MapCurrencyCode = "Malaysian Ringgit"
+        Case "MUR": MapCurrencyCode = "Mauritius Rupee"
+        Case "MXN": MapCurrencyCode = "Mexican Peso"
+        Case "MXV": MapCurrencyCode = "Mexican Unidad de Inversion (UDI)"
+        Case "MDL": MapCurrencyCode = "Moldovan Leu"
+        Case "MAD": MapCurrencyCode = "Moroccan Dirham"
+        Case "MZN": MapCurrencyCode = "Mozambique Metical"
+        Case "BOV": MapCurrencyCode = "Mvdol"
+        Case "NGN": MapCurrencyCode = "Naira"
+        Case "NAD": MapCurrencyCode = "Namibia Dollar"
+        Case "NPR": MapCurrencyCode = "Nepalese Rupee"
+        Case "ILS": MapCurrencyCode = "New Israeli Sheqel"
+        Case "TWD": MapCurrencyCode = "New Taiwan Dollar"
+        Case "NZD": MapCurrencyCode = "New Zealand Dollar"
+        Case "BTN": MapCurrencyCode = "Ngultrum"
+        Case "KPW": MapCurrencyCode = "North Korean Won"
+        Case "NOK": MapCurrencyCode = "Norwegian Krone"
+        Case "OMR": MapCurrencyCode = "Rial Omani"
+        Case "MRO": MapCurrencyCode = "Ouguiya"
+        Case "PKR": MapCurrencyCode = "Pakistan Rupee"
+        Case "PAB": MapCurrencyCode = "Pataca"
+        Case "TOP": MapCurrencyCode = "Pa'anga"
+        Case "PEN": MapCurrencyCode = "Sol"
+        Case "PHP": MapCurrencyCode = "Philippine Peso"
+        Case "PLN": MapCurrencyCode = "Zloty"
+        Case "GBP": MapCurrencyCode = "Pound Sterling"
+        Case "USD": MapCurrencyCode = "US Dollar"
+        Case "PGN": MapCurrencyCode = "Pataca"
+        Case "WST": MapCurrencyCode = "Tala"
+        Case "SGD": MapCurrencyCode = "Singapore Dollar"
+        Case "SBD": MapCurrencyCode = "Solomon Islands Dollar"
+        Case "SOS": MapCurrencyCode = "Somali Shilling"
+        Case "SRD": MapCurrencyCode = "Surinam Dollar"
+        Case "SEK": MapCurrencyCode = "Swedish Krona"
+        Case "CHF": MapCurrencyCode = "Swiss Franc"
+        Case "SYP": MapCurrencyCode = "Syrian Pound"
+        Case "BWP": MapCurrencyCode = "Pula"
+        Case "TJS": MapCurrencyCode = "Somoni"
+        Case "LKR": MapCurrencyCode = "Sri Lanka Rupee"
+        Case "SDG": MapCurrencyCode = "Sudanese Pound"
+        Case "SSP": MapCurrencyCode = "South Sudanese Pound"
+        Case "TRY": MapCurrencyCode = "Turkish Lira"
+        Case "TMT": MapCurrencyCode = "Turkmenistan New Manat"
+        Case "AED": MapCurrencyCode = "UAE Dirham"
+        Case "UGX": MapCurrencyCode = "Uganda Shilling"
+        Case "UZS": MapCurrencyCode = "Uzbekistan Sum"
+        Case "VUV": MapCurrencyCode = "Vatu"
+        Case "CHE": MapCurrencyCode = "WIR Euro"
+        Case "CHW": MapCurrencyCode = "WIR Franc"
+        Case "KRW": MapCurrencyCode = "Won"
+        Case "YER": MapCurrencyCode = "Yemeni Rial"
+        Case "JPY": MapCurrencyCode = "Yen"
+        Case "CNY": MapCurrencyCode = "Yuan Renminbi"
+        Case "ZMW": MapCurrencyCode = "Zambian Kwacha"
+        Case "ZWL": MapCurrencyCode = "Zimbabwe Dollar"
+        Case "ZAR": MapCurrencyCode = "Rand"
+        Case "MVR": MapCurrencyCode = "Rufiyaa"
+        Case "KHR": MapCurrencyCode = "Riel"
+        Case "RON": MapCurrencyCode = "Romanian Leu"
+        Case "IDR": MapCurrencyCode = "Rupiah"
+        Case "RUB": MapCurrencyCode = "Russian Ruble"
+        Case "RWF": MapCurrencyCode = "Rwanda Franc"
+        Case "SAR": MapCurrencyCode = "Saudi Riyal"
+        Case "RSD": MapCurrencyCode = "Serbian Dinar"
+        Case "SCR": MapCurrencyCode = "Seychelles Rupee"
+        Case "SDD": MapCurrencyCode = "Sudanese Pound"
+        Case "STD": MapCurrencyCode = "Dobra"
+        Case "TPE": MapCurrencyCode = "Timor Leste Centavo"
+        Case "TTD": MapCurrencyCode = "Trinidad and Tobago Dollar"
+        Case "TND": MapCurrencyCode = "Tunisian Dinar"
+        Case "TVD": MapCurrencyCode = "Tuvalu Dollar"
+        Case "TZS": MapCurrencyCode = "Tanzanian Shilling"
+        Case "KZT": MapCurrencyCode = "Tenge"
+        Case "MNT": MapCurrencyCode = "Tugrik"
+        Case "UYU": MapCurrencyCode = "Uruguay Peso"
+        Case "XAG": MapCurrencyCode = "Silver"
+        Case "XAU": MapCurrencyCode = "Gold"
+        Case "XBA": MapCurrencyCode = "European Composite Unit"
+        Case "XBB": MapCurrencyCode = "European Monetary Unit"
+        Case "XBC": MapCurrencyCode = "European Unit of Account 9"
+        Case "XBD": MapCurrencyCode = "European Unit of Account 17"
+        Case "XDR": MapCurrencyCode = "SDR (Special Drawing Right)"
+        Case "XFU": MapCurrencyCode = "UIC-Franc"
+        Case "XPD": MapCurrencyCode = "Palladium"
+        Case "XPT": MapCurrencyCode = "Platinum"
+        Case "XTS": MapCurrencyCode = "Testing Currency"
+        Case "XXX": MapCurrencyCode = "No Currency"
+        Case "YUN": MapCurrencyCode = "Convertible Mark"
+        Case "ZMK": MapCurrencyCode = "Zambian Kwacha"
+        Case "ZWD": MapCurrencyCode = "Zimbabwe Dollar"
+        Case "QAR": MapCurrencyCode = "Qatari Riyal"
+        Case "": MapCurrencyCode = ""
+        Case Else: MapCurrencyCode = currencyCode
+    End Select
 End Function
