@@ -1,822 +1,451 @@
-Option Explicit
-
-Private Const START_ROW As Long = 7
-
-
-'===========================================================
-' BUTTON
-'===========================================================
-Sub Button3_Click()
-
-    Populate_1NR_DEPO
-
-End Sub
-
-
-'===========================================================
-' MAIN PROCEDURE
-'===========================================================
-Sub Populate_1NR_DEPO()
-
-    Dim wsGL As Worksheet
-    Dim wsDeals As Worksheet
-    Dim wsOut As Worksheet
-
-    Dim glLastRow As Long
-    Dim dealLastRow As Long
-
-    Dim glRow As Long
-    Dim outRow As Long
-    Dim totalRow As Long
-
-    Dim dataRows As Collection
-    Dim dealMatches As Collection
-
-    Dim amountToMatch As Double
-
-    Dim sourceFormat As Range
-
-    Dim requiredRows As Long
-    Dim availableRows As Long
-    Dim rowsToInsert As Long
-    Dim rowsToDelete As Long
-
+Sub Populate_101_Loans()
+    Dim wsSource As Worksheet
+    Dim ws101 As Worksheet
+    Dim lastRowSource As Long
     Dim i As Long
-    Dim serialNumber As Long
-
-
-    '=======================================================
-    ' SET WORKSHEETS
-    '=======================================================
-    Set wsGL = ThisWorkbook.Worksheets("GL")
-    Set wsDeals = ThisWorkbook.Worksheets("Deals")
-    Set wsOut = ThisWorkbook.Worksheets("1-NR-Depo")
-
-
-    '=======================================================
-    ' FIND CURRENT TOTAL ROW
-    '=======================================================
-    totalRow = FindTotalRow(wsOut)
-
-    If totalRow = 0 Then
-
-        MsgBox "Total row was not found in 1-NR-Depo.", _
-               vbCritical
-
-        Exit Sub
-
-    End If
-
-
-    '=======================================================
-    ' SAVE ROW 7 AS FORMATTING TEMPLATE
-    '=======================================================
-    Set sourceFormat = wsOut.Rows(START_ROW)
-
-
-    '=======================================================
-    ' FIND LAST ROWS
-    '=======================================================
-    glLastRow = wsGL.Cells(wsGL.Rows.Count, "A").End(xlUp).Row
-
-    dealLastRow = wsDeals.Cells(wsDeals.Rows.Count, "A").End(xlUp).Row
-
-
-    '=======================================================
-    ' COLLECT ALL VALID GL RECORDS
-    '
-    ' IMPORTANT:
-    ' We do NOT require a Deals match here.
-    '
-    ' Therefore:
-    ' GL record + Deals match    -> normal population
-    ' GL record + no Deals match -> Deals fields = 0
-    '=======================================================
-    Set dataRows = New Collection
-
-
-    For glRow = 2 To glLastRow
-
-        If IsValidGLRecord(wsGL, glRow) Then
-
-            dataRows.Add glRow
-
-        End If
-
-    Next glRow
-
-
-    '=======================================================
-    ' NUMBER OF RECORDS REQUIRED
-    '=======================================================
-    requiredRows = dataRows.Count
-
-
-    '=======================================================
-    ' CURRENT NUMBER OF DATA ROWS
-    ' Total row is NOT a data row
-    '=======================================================
-    availableRows = totalRow - START_ROW
-
-
-    '=======================================================
-    ' ADD ROWS IF REQUIRED
-    '=======================================================
-    If requiredRows > availableRows Then
-
-        rowsToInsert = requiredRows - availableRows
-
-        wsOut.Rows(totalRow).Resize(rowsToInsert).Insert _
-            Shift:=xlDown
-
-        'Total row moves down
-        totalRow = totalRow + rowsToInsert
-
-    End If
-
-
-    '=======================================================
-    ' DELETE EXTRA ROWS IF REQUIRED
-    '
-    ' This makes Total row dynamic and keeps it directly
-    ' below the populated data.
-    '=======================================================
-    If requiredRows < availableRows Then
-
-        rowsToDelete = availableRows - requiredRows
-
-        If rowsToDelete > 0 Then
-
-            wsOut.Rows( _
-                START_ROW + requiredRows & ":" & _
-                totalRow - 1 _
-            ).Delete
-
-            'Total row moves up
-            totalRow = totalRow - rowsToDelete
-
-        End If
-
-    End If
-
-
-    '=======================================================
-    ' CLEAR EXISTING DATA AREA
-    '=======================================================
-    If requiredRows > 0 Then
-
-        wsOut.Range( _
-            "B" & START_ROW & ":N" & _
-            totalRow - 1 _
-        ).ClearContents
-
-    End If
-
-
-    '=======================================================
-    ' POPULATE DATA
-    '=======================================================
-    outRow = START_ROW
-    serialNumber = 1
-
-
-    For i = 1 To dataRows.Count
-
-        glRow = dataRows(i)
-
-
-        '---------------------------------------------------
-        ' Get GL amount
-        '---------------------------------------------------
-        amountToMatch = CDbl( _
-            Val(wsGL.Cells(glRow, "Y").Value) _
-        )
-
-
-        '---------------------------------------------------
-        ' Find matching Deals
-        '---------------------------------------------------
-        Set dealMatches = FindMatchingDeals( _
-                            wsDeals, _
-                            dealLastRow, _
-                            amountToMatch)
-
-
-        '---------------------------------------------------
-        ' Apply Row 7 formatting to output row
-        '---------------------------------------------------
-        sourceFormat.Copy
-
-        wsOut.Rows(outRow).PasteSpecial xlPasteFormats
-
-        Application.CutCopyMode = False
-
-        wsOut.Rows(outRow).RowHeight = _
-            sourceFormat.RowHeight
-
-
-        '---------------------------------------------------
-        ' Populate output
-        '
-        ' If Deals match exists:
-        '     GL + Deals data
-        '
-        ' If Deals match does NOT exist:
-        '     GL data + Deals fields = 0
-        '---------------------------------------------------
-        PopulateReportRow _
-            wsGL, _
-            wsDeals, _
-            glRow, _
-            dealMatches, _
-            wsOut, _
-            outRow, _
-            serialNumber
-
-
-        '---------------------------------------------------
-        ' Next row
-        '---------------------------------------------------
-        outRow = outRow + 1
-        serialNumber = serialNumber + 1
-
-    Next i
-
-
-    '=======================================================
-    ' IF THERE ARE NO RECORDS
-    '=======================================================
-    If requiredRows = 0 Then
-
-        'Total will remain at Row 7
-
-        wsOut.Range("B" & START_ROW & ":N" & START_ROW - 1).ClearContents
-
-    End If
-
-
-    '=======================================================
-    ' MAKE SURE TOTAL ROW IS AT THE BOTTOM
-    '=======================================================
-    totalRow = FindTotalRow(wsOut)
-
-
-    If totalRow = 0 Then
-
-        MsgBox "Data populated, but Total row could not be found.", _
-               vbExclamation
-
-        Exit Sub
-
-    End If
-
-
-    '=======================================================
-    ' FINAL SERIAL NUMBER CHECK
-    '=======================================================
-    If requiredRows > 0 Then
-
-        For i = START_ROW To totalRow - 1
-
-            wsOut.Cells(i, "B").Value = _
-                i - START_ROW + 1
-
-        Next i
-
-    End If
-
-
-    '=======================================================
-    ' SUCCESS MESSAGE
-    '=======================================================
-    MsgBox _
-        "1-NR-DEPO populated successfully." & vbCrLf & vbCrLf & _
-        "Records populated: " & requiredRows & vbCrLf & _
-        "Total row: " & totalRow, _
-        vbInformation
-
-
-End Sub
-
-
-'===========================================================
-' FIND TOTAL ROW
-'===========================================================
-Private Function FindTotalRow(ws As Worksheet) As Long
-
-    Dim lastRow As Long
-    Dim r As Long
-
-
-    '-------------------------------------------------------
-    ' First search Column B
-    '-------------------------------------------------------
-    lastRow = ws.Cells(ws.Rows.Count, "B").End(xlUp).Row
-
-
-    For r = START_ROW To lastRow
-
-        If UCase(Trim(CStr(ws.Cells(r, "B").Value))) = "TOTAL" Then
-
-            FindTotalRow = r
-
-            Exit Function
-
-        End If
-
-    Next r
-
-
-    '-------------------------------------------------------
-    ' Then search Column A
-    '-------------------------------------------------------
-    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
-
-
-    For r = START_ROW To lastRow
-
-        If UCase(Trim(CStr(ws.Cells(r, "A").Value))) = "TOTAL" Then
-
-            FindTotalRow = r
-
-            Exit Function
-
-        End If
-
-    Next r
-
-
-    '-------------------------------------------------------
-    ' Total not found
-    '-------------------------------------------------------
-    FindTotalRow = 0
-
-
-End Function
-
-
-'===========================================================
-' VALIDATE GL RECORD
-'===========================================================
-Private Function IsValidGLRecord( _
-        ws As Worksheet, _
-        rw As Long) As Boolean
-
-
-    IsValidGLRecord = False
-
-
-    '-------------------------------------------------------
-    ' AB must be BS
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "AB").Value))) <> "BS" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' E cannot be G35
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "E").Value))) = "G35" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' Y amount must be greater than zero
-    '-------------------------------------------------------
-    If CDbl(Val(ws.Cells(rw, "Y").Value)) <= 0 Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' H cannot be QAR
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "H").Value))) = "QAR" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' I cannot be QAR
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "I").Value))) = "QAR" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' Valid GL record
-    '-------------------------------------------------------
-    IsValidGLRecord = True
-
-
-End Function
-
-
-'===========================================================
-' VALIDATE DEAL RECORD
-'===========================================================
-Private Function IsValidDealRecord( _
-        ws As Worksheet, _
-        rw As Long) As Boolean
-
-
-    IsValidDealRecord = False
-
-
-    '-------------------------------------------------------
-    ' F cannot be G35
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "F").Value))) = "G35" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' W amount must be greater than zero
-    '-------------------------------------------------------
-    If CDbl(Val(ws.Cells(rw, "W").Value)) <= 0 Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' S cannot be QAR
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "S").Value))) = "QAR" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' Z must be BS
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "Z").Value))) <> "BS" Then
-
-        Exit Function
-
-    End If
-
-
-    '-------------------------------------------------------
-    ' G cannot be QAR
-    '-------------------------------------------------------
-    If UCase(Trim(CStr(ws.Cells(rw, "G").Value))) = "QAR" Then
-
-        Exit Function
-
-    End If
-
-
-    IsValidDealRecord = True
-
-
-End Function
-
-
-'===========================================================
-' FIND MATCHING DEALS
-'===========================================================
-Private Function FindMatchingDeals( _
-        wsDeals As Worksheet, _
-        lastRow As Long, _
-        targetAmount As Double) As Collection
-
-
-    Dim matches As New Collection
-
-    Dim r As Long
-    Dim dealAmount As Double
-
-
-    For r = 2 To lastRow
-
-
-        If IsValidDealRecord(wsDeals, r) Then
-
-
-            dealAmount = CDbl( _
-                Val(wsDeals.Cells(r, "W").Value) _
-            )
-
-
-            If Round(dealAmount, 2) = _
-               Round(targetAmount, 2) Then
-
-                matches.Add r
-
-                Exit For
-
+    Dim targetRow101 As Long, serial101 As Long, formatRow101 As Long
+    Dim lastRowTarget As Long
+    Dim p1 As String, p2 As String, p3 As String
+    Dim parts() As String
+    Dim codeVal As String
+    Dim tempVal As Variant
+    
+    Set wsSource = ThisWorkbook.Worksheets("PROVISION FINAL REPORT")
+    Set ws101 = ThisWorkbook.Worksheets("Direct Facilities - 101 - Loans")
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    
+    '----- Clear + prepare sheet -----
+    formatRow101 = 6
+    lastRowTarget = ws101.Cells(ws101.Rows.Count, "B").End(xlUp).Row
+    If lastRowTarget < 6 Then lastRowTarget = 6
+    ws101.Range("B6:BL" & lastRowTarget).ClearContents
+    targetRow101 = 6
+    serial101 = 1
+    
+    lastRowSource = wsSource.Cells(wsSource.Rows.Count, "B").End(xlUp).Row
+    
+    '============================================================
+    ' Main loop for 101-Loans only
+    '============================================================
+    For i = 2 To lastRowSource
+        
+        If wsSource.Cells(i, "B").Value = 101 Then
+            
+            '===== 1. FIRST DO ALL SPLITTING =====
+            
+            ' Split Source J → p1, p2, p3  (used for L, M, N)
+            Call SplitJ(wsSource.Cells(i, "J").Value, p1, p2, p3)
+            
+            ' Split Source Y → 3 parts (used for AC, AD, AE)
+            parts = SplitColon(wsSource.Cells(i, "Y").Value, 3)
+            Dim y1 As String, y2 As String, y3 As String
+            y1 = parts(1)
+            y2 = parts(2)
+            y3 = parts(3)
+            
+            ' Split Source AA → 6 parts (used for AG to AL)
+            parts = SplitColon(wsSource.Cells(i, "AA").Value, 6)
+            Dim aa1 As String, aa2 As String, aa3 As String
+            Dim aa4 As String, aa5 As String, aa6 As String
+            aa1 = parts(1)
+            aa2 = parts(2)
+            aa3 = parts(3)
+            aa4 = parts(4)
+            aa5 = parts(5)
+            aa6 = parts(6)
+            
+            
+            '===== 2. NOW ASSIGN VALUES (with mapping after split) =====
+            
+            ws101.Cells(targetRow101, "B").Value = serial101
+            ws101.Cells(targetRow101, "C").Value = wsSource.Cells(i, "C").Value
+            ws101.Cells(targetRow101, "D").Value = wsSource.Cells(i, "D").Value
+            ws101.Cells(targetRow101, "E").Value = wsSource.Cells(i, "E").Value
+            
+            '----- Column F: Map Code → Name in English -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "F").Value & ""))
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "F").Value = "Inside Qatar"
+                Case "2": ws101.Cells(targetRow101, "F").Value = "Outside Qatar"
+                Case Else: ws101.Cells(targetRow101, "F").Value = wsSource.Cells(i, "F").Value
+            End Select
+            
+            '----- Column G: Map Code → Name in English -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "G").Value & ""))
+            Select Case codeVal
+                Case "1":  ws101.Cells(targetRow101, "G").Value = "Capital Finance"
+                Case "2":  ws101.Cells(targetRow101, "G").Value = "Working capital finance"
+                Case "3":  ws101.Cells(targetRow101, "G").Value = "Project Finance"
+                Case "4":  ws101.Cells(targetRow101, "G").Value = "Invoices and procurement finance"
+                Case "5":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Purchase)"
+                Case "6":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Construction)"
+                Case "7":  ws101.Cells(targetRow101, "G").Value = "Real Estate maintenance and rehabilitation"
+                Case "8":  ws101.Cells(targetRow101, "G").Value = "Finance of local companies shares"
+                Case "9":  ws101.Cells(targetRow101, "G").Value = "Subscription local companies’ capital increase"
+                Case "10": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Cars"
+                Case "11": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Other Types"
+                Case "12": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Private Expenses"
+                Case "13": ws101.Cells(targetRow101, "G").Value = "Overdrawn Account Against Salary"
+                Case "14": ws101.Cells(targetRow101, "G").Value = "Repayments to banks or others"
+                Case "15": ws101.Cells(targetRow101, "G").Value = "Personal Emergency Purposes"
+                Case "16": ws101.Cells(targetRow101, "G").Value = "Others"
+                Case Else: ws101.Cells(targetRow101, "G").Value = wsSource.Cells(i, "G").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "H").Value = "Yes"
+            
+            '----- Column I: Map Code → Name in English -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "H").Value & ""))   ' Source H → Target I
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "I").Value = "Bank conventional branches inside Qatar"
+                Case "2": ws101.Cells(targetRow101, "I").Value = "Bank Islamic branches inside Qatar"
+                Case "3": ws101.Cells(targetRow101, "I").Value = "Bank branches outside Qatar"
+                Case "4": ws101.Cells(targetRow101, "I").Value = "Bank's subsidiaries inside Qatar"
+                Case "5": ws101.Cells(targetRow101, "I").Value = "Bank's subsidiaries outside Qatar"
+                Case Else: ws101.Cells(targetRow101, "I").Value = wsSource.Cells(i, "H").Value
+            End Select
+            
+            '----- Column J: If null then Refresh!E8 + 1 -----
+            tempVal = wsSource.Cells(i, "I").Value   ' Source I was going to J originally? Adjust if needed
+            ' Looking at original: Source H went to I, and then J/K were set to "NULL"
+            ' But you said Column J → if null then Refresh!E8 + 1
+            ' I will apply the null check on the value that was being written to J
+            If IsEmpty(tempVal) Or Trim(CStr(tempVal & "")) = "" Or UCase(Trim(CStr(tempVal))) = "NULL" Then
+                ws101.Cells(targetRow101, "J").Value = ThisWorkbook.Worksheets("Refresh").Range("E8").Value + 1
+            Else
+                ws101.Cells(targetRow101, "J").Value = tempVal
             End If
-
-
+            
+            '----- Column K: If null then 0 -----
+            ' Original had J and K as "NULL". Applying null logic here.
+            ws101.Cells(targetRow101, "K").Value = 0   ' As per your instruction "If it is null then 0"
+            
+            '----- Columns L, M, N from Split of Source J -----
+            ' L = p1 (mapped)
+            codeVal = Trim(p1)
+            Select Case codeVal
+                Case "1":  ws101.Cells(targetRow101, "L").Value = "Customer Activity Revenue"
+                Case "2":  ws101.Cells(targetRow101, "L").Value = "Project payments"
+                Case "3":  ws101.Cells(targetRow101, "L").Value = "Extract Payments"
+                Case "4":  ws101.Cells(targetRow101, "L").Value = "Rents"
+                Case "5":  ws101.Cells(targetRow101, "L").Value = "Real Estate Sale Revenues"
+                Case "6":  ws101.Cells(targetRow101, "L").Value = "Share sale revenues"
+                Case "7":  ws101.Cells(targetRow101, "L").Value = "Share dividend revenue"
+                Case "8":  ws101.Cells(targetRow101, "L").Value = "Salaries"
+                Case "9":  ws101.Cells(targetRow101, "L").Value = "Cheques"
+                Case "10": ws101.Cells(targetRow101, "L").Value = "Others"
+                Case "11": ws101.Cells(targetRow101, "L").Value = "None"
+                Case "12": ws101.Cells(targetRow101, "L").Value = "Supplies"
+                Case Else: ws101.Cells(targetRow101, "L").Value = p1
+            End Select
+            
+            ' M = p2  →  If N then No / If Y then Yes
+            codeVal = UCase(Trim(p2))
+            Select Case codeVal
+                Case "N": ws101.Cells(targetRow101, "M").Value = "No"
+                Case "Y": ws101.Cells(targetRow101, "M").Value = "Yes"
+                Case Else: ws101.Cells(targetRow101, "M").Value = p2
+            End Select
+            
+            ' N = p3 (no mapping mentioned)
+            ws101.Cells(targetRow101, "N").Value = p3
+            
+            '----- Remaining columns (O onwards) -----
+            ' Column O: Map Source K
+            codeVal = Trim(CStr(wsSource.Cells(i, "K").Value & ""))
+            Select Case codeVal
+                Case "1":  ws101.Cells(targetRow101, "O").Value = "Agriculture, Forestry and Fishing"
+                Case "2":  ws101.Cells(targetRow101, "O").Value = "Mining and Quarrying"
+                Case "3":  ws101.Cells(targetRow101, "O").Value = "Manufacturing"
+                Case "4":  ws101.Cells(targetRow101, "O").Value = "Electricity, Gas, Steam and Air Conditioning Supply"
+                Case "5":  ws101.Cells(targetRow101, "O").Value = "Water Supply; Sewerage, Waste Management and Remediation Activities"
+                Case "6":  ws101.Cells(targetRow101, "O").Value = "Construction"
+                Case "7":  ws101.Cells(targetRow101, "O").Value = "Wholesale and Retail Trade; Repair of Motor Vehicles and Motorcycles"
+                Case "8":  ws101.Cells(targetRow101, "O").Value = "Transportation and Storage"
+                Case "9":  ws101.Cells(targetRow101, "O").Value = "Accommodation and Food Service Activities"
+                Case "10": ws101.Cells(targetRow101, "O").Value = "Information and Communication"
+                Case "11": ws101.Cells(targetRow101, "O").Value = "Financial and Insurance Activities"
+                Case "12": ws101.Cells(targetRow101, "O").Value = "Real Estate Activities"
+                Case "13": ws101.Cells(targetRow101, "O").Value = "Professional, Scientific and Technical Activities"
+                Case "14": ws101.Cells(targetRow101, "O").Value = "Administrative and Support Service Activities"
+                Case "15": ws101.Cells(targetRow101, "O").Value = "Public Administration and Defence; Compulsory Social Security"
+                Case "16": ws101.Cells(targetRow101, "O").Value = "Education"
+                Case "17": ws101.Cells(targetRow101, "O").Value = "Human Health and Social Work Activities"
+                Case "18": ws101.Cells(targetRow101, "O").Value = "Arts, Entertainment and Recreation"
+                Case "19": ws101.Cells(targetRow101, "O").Value = "Other Service Activities"
+                Case "20": ws101.Cells(targetRow101, "O").Value = "Activities of Households as Employers; Undifferentiated Goods- and Services-Producing Activities of Households for own use"
+                Case "21": ws101.Cells(targetRow101, "O").Value = "Activities of Extraterritorial Organizations and Bodies"
+                Case Else: ws101.Cells(targetRow101, "O").Value = wsSource.Cells(i, "K").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "P").Value = wsSource.Cells(i, "L").Value
+            ws101.Cells(targetRow101, "Q").Value = wsSource.Cells(i, "N").Value
+            ws101.Cells(targetRow101, "R").Value = wsSource.Cells(i, "M").Value
+            ws101.Cells(targetRow101, "S").Value = wsSource.Cells(i, "P").Value
+            ws101.Cells(targetRow101, "T").Value = wsSource.Cells(i, "O").Value
+            ws101.Cells(targetRow101, "U").Value = wsSource.Cells(i, "Q").Value
+            ws101.Cells(targetRow101, "V").Value = wsSource.Cells(i, "R").Value
+            ws101.Cells(targetRow101, "W").Value = wsSource.Cells(i, "S").Value
+            ws101.Cells(targetRow101, "X").Value = wsSource.Cells(i, "T").Value
+            ws101.Cells(targetRow101, "Y").Value = wsSource.Cells(i, "U").Value
+            
+            '----- Column Z: Map Source V -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "V").Value & ""))
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "Z").Value = "Monthly"
+                Case "2": ws101.Cells(targetRow101, "Z").Value = "Quarterly"
+                Case "3": ws101.Cells(targetRow101, "Z").Value = "Semi-annually"
+                Case "4": ws101.Cells(targetRow101, "Z").Value = "Annually"
+                Case "5": ws101.Cells(targetRow101, "Z").Value = "Bullet Payment"
+                Case "6": ws101.Cells(targetRow101, "Z").Value = "Under liquidation"
+                Case Else: ws101.Cells(targetRow101, "Z").Value = wsSource.Cells(i, "V").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "AA").Value = wsSource.Cells(i, "W").Value
+            ws101.Cells(targetRow101, "AB").Value = wsSource.Cells(i, "X").Value
+            
+            '----- Columns AC / AD / AE from Split of Source Y -----
+            ' AC mapped
+            codeVal = Trim(y1)
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "AC").Value = "Less than three months"
+                Case "2": ws101.Cells(targetRow101, "AC").Value = "From three to less than six months"
+                Case "3": ws101.Cells(targetRow101, "AC").Value = "From six to less than nine months"
+                Case "4": ws101.Cells(targetRow101, "AC").Value = "From nine months to less than one year"
+                Case "5": ws101.Cells(targetRow101, "AC").Value = "More than one year"
+                Case Else: ws101.Cells(targetRow101, "AC").Value = y1
+            End Select
+            
+            ws101.Cells(targetRow101, "AD").Value = y2
+            ws101.Cells(targetRow101, "AE").Value = y3
+            
+            '----- Column AF: Map Source Z -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "Z").Value & ""))
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "AF").Value = "New Loan"
+                Case "2": ws101.Cells(targetRow101, "AF").Value = "Additional Loan"
+                Case "3": ws101.Cells(targetRow101, "AF").Value = "Joint Loan"
+                Case "4": ws101.Cells(targetRow101, "AF").Value = "Rescheduled or Settlement Loan"
+                Case Else: ws101.Cells(targetRow101, "AF").Value = wsSource.Cells(i, "Z").Value
+            End Select
+            
+            '----- Columns AG to AL from Split of Source AA -----
+            ws101.Cells(targetRow101, "AG").Value = aa1
+            ws101.Cells(targetRow101, "AH").Value = aa2
+            ws101.Cells(targetRow101, "AI").Value = aa3
+            ws101.Cells(targetRow101, "AJ").Value = aa4
+            
+            ' AK = aa5  →  If NULL then No / If Y then Yes / if N then No
+            codeVal = UCase(Trim(aa5))
+            Select Case codeVal
+                Case "Y": ws101.Cells(targetRow101, "AK").Value = "Yes"
+                Case "N", "NULL", "": ws101.Cells(targetRow101, "AK").Value = "No"
+                Case Else: ws101.Cells(targetRow101, "AK").Value = aa5
+            End Select
+            
+            ' AL = aa6  → Map
+            codeVal = Trim(aa6)
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "AL").Value = "No change in the rate"
+                Case "2": ws101.Cells(targetRow101, "AL").Value = "Decrease in interest rate"
+                Case "3": ws101.Cells(targetRow101, "AL").Value = "Stop interest calculation"
+                Case Else: ws101.Cells(targetRow101, "AL").Value = aa6
+            End Select
+            
+            '----- Column AM: Map Source AB -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "AB").Value & ""))
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "AM").Value = "Paid with installment value"
+                Case "2": ws101.Cells(targetRow101, "AM").Value = "Paid Separately every month"
+                Case "3": ws101.Cells(targetRow101, "AM").Value = "Paid Separately each three months"
+                Case "4": ws101.Cells(targetRow101, "AM").Value = "Paid Separately each six months"
+                Case "5": ws101.Cells(targetRow101, "AM").Value = "Paid Separately annually"
+                Case Else: ws101.Cells(targetRow101, "AM").Value = wsSource.Cells(i, "AB").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "AN").Value = wsSource.Cells(i, "AC").Value
+            
+            '----- Column AO: If Y then Yes / if N then No -----
+            codeVal = UCase(Trim(CStr(wsSource.Cells(i, "AD").Value & "")))
+            Select Case codeVal
+                Case "Y": ws101.Cells(targetRow101, "AO").Value = "Yes"
+                Case "N": ws101.Cells(targetRow101, "AO").Value = "No"
+                Case Else: ws101.Cells(targetRow101, "AO").Value = wsSource.Cells(i, "AD").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "AP").Value = wsSource.Cells(i, "AE").Value
+            
+            '----- Column AQ: Map Source AF -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "AF").Value & ""))
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "AQ").Value = "Fixed"
+                Case "2": ws101.Cells(targetRow101, "AQ").Value = "Floating"
+                Case Else: ws101.Cells(targetRow101, "AQ").Value = wsSource.Cells(i, "AF").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "AR").Value = wsSource.Cells(i, "AG").Value
+            
+            '----- Column AS: Map Source AH -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "AH").Value & ""))
+            Select Case codeVal
+                Case "1":  ws101.Cells(targetRow101, "AS").Value = "Actual/365"
+                Case "2":  ws101.Cells(targetRow101, "AS").Value = "Actual/360"
+                Case "3":  ws101.Cells(targetRow101, "AS").Value = "Actual/Actual"
+                Case "4":  ws101.Cells(targetRow101, "AS").Value = "30/360"
+                Case "5":  ws101.Cells(targetRow101, "AS").Value = "30/360 (Euro)"
+                Case "6":  ws101.Cells(targetRow101, "AS").Value = "30/365"
+                Case "7":  ws101.Cells(targetRow101, "AS").Value = "30/360 (German)"
+                Case "8":  ws101.Cells(targetRow101, "AS").Value = "30/360 (US)"
+                Case "9":  ws101.Cells(targetRow101, "AS").Value = "Actual/364"
+                Case "10": ws101.Cells(targetRow101, "AS").Value = "Actual/366"
+                Case "11": ws101.Cells(targetRow101, "AS").Value = "Business/252"
+                Case Else: ws101.Cells(targetRow101, "AS").Value = wsSource.Cells(i, "AH").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "AT").Value = wsSource.Cells(i, "AI").Value
+            ws101.Cells(targetRow101, "AU").Value = wsSource.Cells(i, "AJ").Value
+            ws101.Cells(targetRow101, "AV").Value = wsSource.Cells(i, "AK").Value
+            ws101.Cells(targetRow101, "AW").Value = wsSource.Cells(i, "AL").Value
+            ws101.Cells(targetRow101, "AX").Value = wsSource.Cells(i, "AM").Value
+            
+            '----- Column AY: Map Source AN -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "AN").Value & ""))
+            Select Case codeVal
+                Case "1": ws101.Cells(targetRow101, "AY").Value = "Granted but not used"
+                Case "2": ws101.Cells(targetRow101, "AY").Value = "Active"
+                Case "3": ws101.Cells(targetRow101, "AY").Value = "Suspended"
+                Case Else: ws101.Cells(targetRow101, "AY").Value = wsSource.Cells(i, "AN").Value
+            End Select
+            
+            ws101.Cells(targetRow101, "AZ").Value = wsSource.Cells(i, "AO").Value
+            ws101.Cells(targetRow101, "BA").Value = wsSource.Cells(i, "AP").Value
+            ws101.Cells(targetRow101, "BB").Value = wsSource.Cells(i, "AQ").Value
+            ws101.Cells(targetRow101, "BC").Value = wsSource.Cells(i, "AR").Value
+            ws101.Cells(targetRow101, "BD").Value = wsSource.Cells(i, "AS").Value
+            ws101.Cells(targetRow101, "BE").Value = wsSource.Cells(i, "AT").Value
+            ws101.Cells(targetRow101, "BF").Value = wsSource.Cells(i, "AU").Value
+            ws101.Cells(targetRow101, "BG").Value = wsSource.Cells(i, "AV").Value
+            ws101.Cells(targetRow101, "BH").Value = wsSource.Cells(i, "AW").Value
+            ws101.Cells(targetRow101, "BI").Value = wsSource.Cells(i, "AX").Value
+            ws101.Cells(targetRow101, "BJ").Value = wsSource.Cells(i, "AY").Value
+            
+            '----- Columns BK & BL: Static -----
+            ws101.Cells(targetRow101, "BK").Value = "No customized schedule"
+            ws101.Cells(targetRow101, "BL").Value = "No customized schedule"
+            
+            '----- Copy format -----
+            ws101.Rows(formatRow101).Copy
+            ws101.Rows(targetRow101).PasteSpecial Paste:=xlPasteFormats
+            Application.CutCopyMode = False
+            
+            serial101 = serial101 + 1
+            targetRow101 = targetRow101 + 1
         End If
-
-    Next r
-
-
-    Set FindMatchingDeals = matches
-
-
-End Function
-
-
-'===========================================================
-' POPULATE REPORT ROW
-'===========================================================
-Private Sub PopulateReportRow( _
-        wsGL As Worksheet, _
-        wsDeals As Worksheet, _
-        glRow As Long, _
-        matches As Collection, _
-        wsOut As Worksheet, _
-        outRow As Long, _
-        serialNumber As Long)
-
-
-    Dim dealRow As Long
-    Dim locationCode As String
-
-
-    '-------------------------------------------------------
-    ' Location from GL H
-    '-------------------------------------------------------
-    locationCode = Trim( _
-        CStr(wsGL.Cells(glRow, "H").Value) _
-    )
-
-
-    '=======================================================
-    ' GL DATA
-    '=======================================================
-    With wsOut
-
-
-        '---------------------------------------------------
-        ' B = Serial Number
-        '---------------------------------------------------
-        .Cells(outRow, "B").Value = serialNumber
-
-
-        '---------------------------------------------------
-        ' C = Client
-        ' GL G
-        '---------------------------------------------------
-        .Cells(outRow, "C").Value = _
-            wsGL.Cells(glRow, "G").Value
-
-
-        '---------------------------------------------------
-        ' D = Country
-        '---------------------------------------------------
-        .Cells(outRow, "D").Value = _
-            GetCountry(locationCode)
-
-
-        '---------------------------------------------------
-        ' E = Region
-        '---------------------------------------------------
-        .Cells(outRow, "E").Value = _
-            GetRegion(locationCode)
-
-
-    End With
-
-
-    '=======================================================
-    ' DEAL DATA
-    '=======================================================
-    If matches.Count > 0 Then
-
-
-        '---------------------------------------------------
-        ' Matching Deal found
-        '---------------------------------------------------
-        dealRow = matches(1)
-
-
-        With wsOut
-
-
-            ' F = Transaction ID
-            .Cells(outRow, "F").Value = _
-                wsDeals.Cells(dealRow, "K").Value
-
-
-            ' G = Type of Facility
-            .Cells(outRow, "G").Value = _
-                wsDeals.Cells(dealRow, "G").Value
-
-
-            ' H = Currency
-            .Cells(outRow, "H").Value = _
-                wsDeals.Cells(dealRow, "L").Value
-
-
-            ' I = Value Date
-            .Cells(outRow, "I").Value = _
-                wsDeals.Cells(dealRow, "M").Value
-
-
-            ' J = Maturity Date / calculation
-            .Cells(outRow, "J").Value = _
-                wsDeals.Cells(dealRow, "M").Value - _
-                wsDeals.Cells(dealRow, "L").Value
-
-
-            ' L = Interest Rate
-            .Cells(outRow, "L").Value = _
-                wsDeals.Cells(dealRow, "Q").Value
-
-
-        End With
-
-
-    Else
-
-
-        '===================================================
-        ' NO DEAL MATCH
-        '
-        ' GL data is still populated.
-        '
-        ' All fields which normally come from Deals
-        ' are set to 0.
-        '===================================================
-        With wsOut
-
-
-            ' F = Transaction ID
-            .Cells(outRow, "F").Value = 0
-
-
-            ' G = Type of Facility
-            .Cells(outRow, "G").Value = 0
-
-
-            ' H = Currency
-            .Cells(outRow, "H").Value = 0
-
-
-            ' I = Value Date
-            .Cells(outRow, "I").Value = 0
-
-
-            ' J = Maturity Date
-            .Cells(outRow, "J").Value = 0
-
-
-            ' K = Maturity Remaining
-            .Cells(outRow, "K").Value = 0
-
-
-            ' L = Interest Rate
-            .Cells(outRow, "L").Value = 0
-
-
-            ' M = Principal
-            .Cells(outRow, "M").Value = 0
-
-
-            ' N = USD Equivalent
-            .Cells(outRow, "N").Value = 0
-
-
-        End With
-
-
-    End If
-
-
+        
+    Next i
+    
+    Application.Calculation = xlCalculationAutomatic
+    Application.ScreenUpdating = True
+    
+    MsgBox "101-Loans data populated successfully!", vbInformation
 End Sub
 
 
-'===========================================================
-' GET COUNTRY
-'===========================================================
-Private Function GetCountry(locCode As String) As String
+'==============================================================================
+' Robust splitter – works with both {03:N:0} and 03N0 styles
+'==============================================================================
+Sub SplitJ(ByVal jValue As Variant, ByRef part1 As String, ByRef part2 As String, ByRef part3 As String)
+    Dim s As String
+    Dim i As Long, startLetter As Long, endLetter As Long
+    
+    part1 = ""
+    part2 = ""
+    part3 = ""
+    
+    If IsError(jValue) Or IsEmpty(jValue) Then Exit Sub
+    
+    s = Trim(CStr(jValue))
+    If s = "" Then Exit Sub
+    
+    ' Remove braces, colons, spaces, tabs
+    s = Replace(s, "{", "")
+    s = Replace(s, "}", "")
+    s = Replace(s, ":", "")
+    s = Replace(s, " ", "")
+    s = Replace(s, vbTab, "")
+    
+    If s = "" Then Exit Sub
+    
+    ' Find the first non-digit (start of the letter part)
+    startLetter = 0
+    For i = 1 To Len(s)
+        If Not IsNumeric(Mid(s, i, 1)) Then
+            startLetter = i
+            Exit For
+        End If
+    Next i
+    
+    If startLetter = 0 Then
+        part1 = s
+        Exit Sub
+    End If
+    
+    part1 = Left(s, startLetter - 1)
+    
+    endLetter = startLetter
+    Do While endLetter <= Len(s) And Not IsNumeric(Mid(s, endLetter, 1))
+        endLetter = endLetter + 1
+    Loop
+    
+    part2 = Mid(s, startLetter, endLetter - startLetter)
+    
+    If endLetter <= Len(s) Then
+        part3 = Mid(s, endLetter)
+    End If
+End Sub
 
 
-    Select Case UCase(Trim(locCode))
-
-
-        Case "IN"
-
-            GetCountry = "INDIA"
-
-
-        Case "SG"
-
-            GetCountry = "SINGAPORE"
-
-
-        Case "AE"
-
-            GetCountry = "UNITED ARAB EMIRATES"
-
-
-        Case "FR"
-
-            GetCountry = "FRANCE"
-
-
-        Case "US"
-
-            GetCountry = "UNITED STATES"
-
-
-        Case "QA", "QAR"
-
-            GetCountry = "QATAR"
-
-
-        Case Else
-
-            GetCountry = locCode
-
-
-    End Select
-
-
-End Function
-
-
-'===========================================================
-' GET REGION
-'===========================================================
-Private Function GetRegion(locCode As String) As String
-
-
-    Select Case UCase(Trim(locCode))
-
-
-        '---------------------------------------------------
-        ' ASIA
-        '---------------------------------------------------
-        Case "IN", "SG", "CN", "JP", "HK"
-
-            GetRegion = "ASIA"
-
-
-        '---------------------------------------------------
-        ' GCC
-        '---------------------------------------------------
-        Case "AE", "BH", "KW", "OM", "SA"
-
-            GetRegion = "GCC"
-
-
-        '---------------------------------------------------
-        ' NORTH AMERICA
-        '---------------------------------------------------
-        Case "US", "CA"
-
-            GetRegion = "N AM"
-
-
-        '---------------------------------------------------
-        ' EUROPE
-        '---------------------------------------------------
-        Case "FR", "DE", "NL", "BE", "ES"
-
-            GetRegion = "EU"
-
-
-        '---------------------------------------------------
-        ' QATAR
-        '---------------------------------------------------
-        Case "QA", "QAR"
-
-            GetRegion = "QATAR"
-
-
-        '---------------------------------------------------
-        ' OTHER
-        '---------------------------------------------------
-        Case Else
-
-            GetRegion = ""
-
-
-    End Select
-
-
+'==============================================================================
+' General-purpose colon splitter
+'==============================================================================
+Function SplitColon(ByVal src As Variant, ByVal numParts As Long) As String()
+    Dim result() As String
+    Dim tokens() As String
+    Dim i As Long, n As Long
+    Dim s As String
+    
+    ReDim result(1 To numParts)
+    
+    For i = 1 To numParts
+        result(i) = ""
+    Next i
+    
+    If IsError(src) Or IsEmpty(src) Then
+        SplitColon = result
+        Exit Function
+    End If
+    
+    s = Trim(CStr(src))
+    If s = "" Then
+        SplitColon = result
+        Exit Function
+    End If
+    
+    s = Replace(s, "{", "")
+    s = Replace(s, "}", "")
+    
+    tokens = Split(s, ":")
+    n = UBound(tokens) - LBound(tokens) + 1
+    
+    For i = 1 To numParts
+        If i <= n Then
+            result(i) = Trim(tokens(i - 1))
+        Else
+            result(i) = ""
+        End If
+    Next i
+    
+    SplitColon = result
 End Function
