@@ -1,368 +1,280 @@
-Sub Populate_101_Loans()
+Sub Populate_102_Overdraft()
     Dim wsSource As Worksheet
-    Dim ws101 As Worksheet
+    Dim ws102 As Worksheet
     Dim lastRowSource As Long
     Dim i As Long
-    Dim targetRow101 As Long, serial101 As Long, formatRow101 As Long
+    Dim targetRow102 As Long, serial102 As Long, formatRow102 As Long
     Dim lastRowTarget As Long
     Dim p1 As String, p2 As String, p3 As String
     Dim parts() As String
     Dim codeVal As String
-    Dim tempVal As Variant
+    
+    ' Split results
+    Dim i1 As String, i2 As String          ' from Source I (2 parts)
+    Dim w1 As String, w2 As String, w3 As String, w4 As String  ' from Source W (4 parts)
     
     Set wsSource = ThisWorkbook.Worksheets("PROVISION FINAL REPORT")
-    Set ws101 = ThisWorkbook.Worksheets("Direct Facilities - 101 - Loans")
+    Set ws102 = ThisWorkbook.Worksheets("Direct Facilities - 102 - Overdraft")
     
     Application.ScreenUpdating = False
     Application.Calculation = xlCalculationManual
     
     '----- Clear + prepare sheet -----
-    formatRow101 = 6
-    lastRowTarget = ws101.Cells(ws101.Rows.Count, "B").End(xlUp).Row
+    formatRow102 = 6
+    lastRowTarget = ws102.Cells(ws102.Rows.Count, "B").End(xlUp).Row
     If lastRowTarget < 6 Then lastRowTarget = 6
-    ws101.Range("B6:BL" & lastRowTarget).ClearContents
-    targetRow101 = 6
-    serial101 = 1
+    ws102.Range("B6:AW" & lastRowTarget).ClearContents
+    targetRow102 = 6
+    serial102 = 1
     
     lastRowSource = wsSource.Cells(wsSource.Rows.Count, "B").End(xlUp).Row
     
     '============================================================
-    ' Main loop for 101-Loans only
+    ' Main loop for 102-Overdraft only
     '============================================================
     For i = 2 To lastRowSource
         
-        If wsSource.Cells(i, "B").Value = 101 Then
+        If wsSource.Cells(i, "B").Value = 102 Then
             
             '===== 1. FIRST DO ALL SPLITTING =====
             
-            ' Split Source J → p1, p2, p3  (used for L, M, N)
+            ' Split Source I → 2 parts (I, J)
+            parts = SplitColon(wsSource.Cells(i, "I").Value, 2)
+            i1 = parts(1)
+            i2 = parts(2)
+            
+            ' Split Source J → p1, p2, p3 (K, L, M)
             Call SplitJ(wsSource.Cells(i, "J").Value, p1, p2, p3)
             
-            ' Split Source Y → 3 parts (used for AC, AD, AE)
-            parts = SplitColon(wsSource.Cells(i, "Y").Value, 3)
-            Dim y1 As String, y2 As String, y3 As String
-            y1 = parts(1)
-            y2 = parts(2)
-            y3 = parts(3)
-            
-            ' Split Source AA → 6 parts (used for AG to AL)
-            parts = SplitColon(wsSource.Cells(i, "AA").Value, 6)
-            Dim aa1 As String, aa2 As String, aa3 As String
-            Dim aa4 As String, aa5 As String, aa6 As String
-            aa1 = parts(1)
-            aa2 = parts(2)
-            aa3 = parts(3)
-            aa4 = parts(4)
-            aa5 = parts(5)
-            aa6 = parts(6)
+            ' Split Source W → 4 parts (Z, AA, AB, AC)
+            parts = SplitColon(wsSource.Cells(i, "W").Value, 4)
+            w1 = parts(1)
+            w2 = parts(2)
+            w3 = parts(3)
+            w4 = parts(4)
             
             
-            '===== 2. NOW ASSIGN VALUES (with mapping after split) =====
+            '===== 2. NOW ASSIGN VALUES (with mapping) =====
             
-            ws101.Cells(targetRow101, "B").Value = serial101
-            ws101.Cells(targetRow101, "C").Value = wsSource.Cells(i, "C").Value
-            ws101.Cells(targetRow101, "D").Value = wsSource.Cells(i, "D").Value
-            ws101.Cells(targetRow101, "E").Value = MapCurrencyCode(wsSource.Cells(i, "E").Value)
+            ws102.Cells(targetRow102, "B").Value = serial102
+            ws102.Cells(targetRow102, "C").Value = wsSource.Cells(i, "C").Value
+            ws102.Cells(targetRow102, "D").Value = wsSource.Cells(i, "D").Value
+            ws102.Cells(targetRow102, "E").Value = MapCurrencyCode(CStr(wsSource.Cells(i, "E").Value & ""))
             
             '----- Column F: Map Code → Name in English -----
             codeVal = Trim(CStr(wsSource.Cells(i, "F").Value & ""))
             Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "F").Value = "Inside Qatar"
-                Case "2": ws101.Cells(targetRow101, "F").Value = "Outside Qatar"
-                Case Else: ws101.Cells(targetRow101, "F").Value = wsSource.Cells(i, "F").Value
+                Case "1": ws102.Cells(targetRow102, "F").Value = "Inside Qatar"
+                Case "2": ws102.Cells(targetRow102, "F").Value = "Outside Qatar"
+                Case Else: ws102.Cells(targetRow102, "F").Value = wsSource.Cells(i, "F").Value
             End Select
             
             '----- Column G: Map Code → Name in English -----
             codeVal = Trim(CStr(wsSource.Cells(i, "G").Value & ""))
             Select Case codeVal
-                Case "01":  ws101.Cells(targetRow101, "G").Value = "Capital Finance"
-                Case "02":  ws101.Cells(targetRow101, "G").Value = "Working capital finance"
-                Case "03":  ws101.Cells(targetRow101, "G").Value = "Project Finance"
-                Case "04":  ws101.Cells(targetRow101, "G").Value = "Invoices and procurement finance"
-                Case "05":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Purchase)"
-                Case "06":  ws101.Cells(targetRow101, "G").Value = "Real Estate Finance (Construction)"
-                Case "07":  ws101.Cells(targetRow101, "G").Value = "Real Estate maintenance and rehabilitation"
-                Case "08":  ws101.Cells(targetRow101, "G").Value = "Finance of local companies shares"
-                Case "09":  ws101.Cells(targetRow101, "G").Value = "Subscription local companies’ capital increase"
-                Case "10": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Cars"
-                Case "11": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Other Types"
-                Case "12": ws101.Cells(targetRow101, "G").Value = "Personal Finance – Private Expenses"
-                Case "13": ws101.Cells(targetRow101, "G").Value = "Overdrawn Account Against Salary"
-                Case "14": ws101.Cells(targetRow101, "G").Value = "Repayments to banks or others"
-                Case "15": ws101.Cells(targetRow101, "G").Value = "Personal Emergency Purposes"
-                Case "16": ws101.Cells(targetRow101, "G").Value = "Others"
-                Case Else: ws101.Cells(targetRow101, "G").Value = wsSource.Cells(i, "G").Value
+                Case "1":  ws102.Cells(targetRow102, "G").Value = "Capital Finance"
+                Case "2":  ws102.Cells(targetRow102, "G").Value = "Working capital finance"
+                Case "3":  ws102.Cells(targetRow102, "G").Value = "Project Finance"
+                Case "4":  ws102.Cells(targetRow102, "G").Value = "Invoices and procurement finance"
+                Case "5":  ws102.Cells(targetRow102, "G").Value = "Real Estate Finance (Purchase)"
+                Case "6":  ws102.Cells(targetRow102, "G").Value = "Real Estate Finance (Construction)"
+                Case "7":  ws102.Cells(targetRow102, "G").Value = "Real Estate maintenance and rehabilitation"
+                Case "8":  ws102.Cells(targetRow102, "G").Value = "Finance of local companies shares"
+                Case "9":  ws102.Cells(targetRow102, "G").Value = "Subscription local companies’ capital increase"
+                Case "10": ws102.Cells(targetRow102, "G").Value = "Personal Finance – Cars"
+                Case "11": ws102.Cells(targetRow102, "G").Value = "Personal Finance – Other Types"
+                Case "12": ws102.Cells(targetRow102, "G").Value = "Personal Finance – Private Expenses"
+                Case "13": ws102.Cells(targetRow102, "G").Value = "Overdrawn Account Against Salary"
+                Case "14": ws102.Cells(targetRow102, "G").Value = "Repayments to banks or others"
+                Case "15": ws102.Cells(targetRow102, "G").Value = "Personal Emergency Purposes"
+                Case "16": ws102.Cells(targetRow102, "G").Value = "Others"
+                Case Else: ws102.Cells(targetRow102, "G").Value = wsSource.Cells(i, "G").Value
             End Select
             
-            ws101.Cells(targetRow101, "H").Value = "Yes"
-            
-            '----- Column I: Map Code → Name in English -----
-            codeVal = Trim(CStr(wsSource.Cells(i, "H").Value & ""))   ' Source H → Target I
+            '----- Column H: Map Code → Name in English -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "H").Value & ""))
             Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "I").Value = "Bank conventional branches inside Qatar"
-                Case "2": ws101.Cells(targetRow101, "I").Value = "Bank Islamic branches inside Qatar"
-                Case "3": ws101.Cells(targetRow101, "I").Value = "Bank branches outside Qatar"
-                Case "4": ws101.Cells(targetRow101, "I").Value = "Bank's subsidiaries inside Qatar"
-                Case "5": ws101.Cells(targetRow101, "I").Value = "Bank's subsidiaries outside Qatar"
-                Case Else: ws101.Cells(targetRow101, "I").Value = wsSource.Cells(i, "H").Value
+                Case "1": ws102.Cells(targetRow102, "H").Value = "Bank conventional branches inside Qatar"
+                Case "2": ws102.Cells(targetRow102, "H").Value = "Bank Islamic branches inside Qatar"
+                Case "3": ws102.Cells(targetRow102, "H").Value = "Bank branches outside Qatar"
+                Case "4": ws102.Cells(targetRow102, "H").Value = "Bank's subsidiaries inside Qatar"
+                Case "5": ws102.Cells(targetRow102, "H").Value = "Bank's subsidiaries outside Qatar"
+                Case Else: ws102.Cells(targetRow102, "H").Value = wsSource.Cells(i, "H").Value
             End Select
             
-            '----- Column J: If null then Refresh!E8 + 1 -----
-            tempVal = "NULL"   ' keep original behaviour (always treat as null for now)
-            If IsNullOrEmpty(tempVal) Then
-                ws101.Cells(targetRow101, "J").Value = GetDateOrDefault(tempVal)
-                ws101.Cells(targetRow101, "J").NumberFormat = "DD/MM/YYYY"
-            End If
+            '----- Column I: from split of Source I  →  if null then Refresh!E8 + 1 -----
+            ws102.Cells(targetRow102, "I").Value = GetDateOrDefault(i1)
+            ws102.Cells(targetRow102, "I").NumberFormat = "DD/MM/YYYY"
             
-            '----- Column K: If null then 0 -----
-            ws101.Cells(targetRow101, "K").Value = 0
+            '----- Column J: from split of Source I  →  if null then 0 -----
+            ws102.Cells(targetRow102, "J").Value = GetNumberOrZero(i2)
             
-            '----- Columns L, M, N from Split of Source J -----
-            ' L = p1 (mapped)
+            '----- Column K: from SplitJ p1  (map) -----
             codeVal = Trim(p1)
             Select Case codeVal
-                Case "01":  ws101.Cells(targetRow101, "L").Value = "Customer Activity Revenue"
-                Case "02":  ws101.Cells(targetRow101, "L").Value = "Project payments"
-                Case "03":  ws101.Cells(targetRow101, "L").Value = "Extract Payments"
-                Case "04":  ws101.Cells(targetRow101, "L").Value = "Rents"
-                Case "05":  ws101.Cells(targetRow101, "L").Value = "Real Estate Sale Revenues"
-                Case "06":  ws101.Cells(targetRow101, "L").Value = "Share sale revenues"
-                Case "07":  ws101.Cells(targetRow101, "L").Value = "Share dividend revenue"
-                Case "08":  ws101.Cells(targetRow101, "L").Value = "Salaries"
-                Case "09":  ws101.Cells(targetRow101, "L").Value = "Cheques"
-                Case "10": ws101.Cells(targetRow101, "L").Value = "Others"
-                Case "11": ws101.Cells(targetRow101, "L").Value = "None"
-                Case "12": ws101.Cells(targetRow101, "L").Value = "Supplies"
-                Case Else: ws101.Cells(targetRow101, "L").Value = p1
+                Case "1":  ws102.Cells(targetRow102, "K").Value = "Customer Activity Revenue"
+                Case "2":  ws102.Cells(targetRow102, "K").Value = "Project payments"
+                Case "3":  ws102.Cells(targetRow102, "K").Value = "Extract Payments"
+                Case "4":  ws102.Cells(targetRow102, "K").Value = "Rents"
+                Case "5":  ws102.Cells(targetRow102, "K").Value = "Real Estate Sale Revenues"
+                Case "6":  ws102.Cells(targetRow102, "K").Value = "Share sale revenues"
+                Case "7":  ws102.Cells(targetRow102, "K").Value = "Share dividend revenue"
+                Case "8":  ws102.Cells(targetRow102, "K").Value = "Salaries"
+                Case "9":  ws102.Cells(targetRow102, "K").Value = "Cheques"
+                Case "10": ws102.Cells(targetRow102, "K").Value = "Others"
+                Case "11": ws102.Cells(targetRow102, "K").Value = "None"
+                Case "12": ws102.Cells(targetRow102, "K").Value = "Supplies"
+                Case Else: ws102.Cells(targetRow102, "K").Value = p1
             End Select
             
-            ' M = p2  →  If N then No / If Y then Yes
+            '----- Column L: from SplitJ p2  →  N=No / Y=Yes -----
             codeVal = UCase(Trim(p2))
             Select Case codeVal
-                Case "N": ws101.Cells(targetRow101, "M").Value = "No"
-                Case "Y": ws101.Cells(targetRow101, "M").Value = "Yes"
-                Case Else: ws101.Cells(targetRow101, "M").Value = p2
+                Case "N": ws102.Cells(targetRow102, "L").Value = "No"
+                Case "Y": ws102.Cells(targetRow102, "L").Value = "Yes"
+                Case Else: ws102.Cells(targetRow102, "L").Value = p2
             End Select
             
-            ' N = p3 (remove decimals / null → 0)
-            ws101.Cells(targetRow101, "N").Value = GetNumberOrZero(p3)
+            '----- Column M: from SplitJ p3  (number clean) -----
+            ws102.Cells(targetRow102, "M").Value = GetNumberOrZero(p3)
             
-            '----- Remaining columns (O onwards) -----
-            ' Column O: Map Source K
+            '----- Column N: Map Source K -----
             codeVal = Trim(CStr(wsSource.Cells(i, "K").Value & ""))
             Select Case codeVal
-                Case "01":  ws101.Cells(targetRow101, "O").Value = "Agriculture, Forestry and Fishing"
-                Case "02":  ws101.Cells(targetRow101, "O").Value = "Mining and Quarrying"
-                Case "03":  ws101.Cells(targetRow101, "O").Value = "Manufacturing"
-                Case "04":  ws101.Cells(targetRow101, "O").Value = "Electricity, Gas, Steam and Air Conditioning Supply"
-                Case "05":  ws101.Cells(targetRow101, "O").Value = "Water Supply; Sewerage, Waste Management and Remediation Activities"
-                Case "06":  ws101.Cells(targetRow101, "O").Value = "Construction"
-                Case "07":  ws101.Cells(targetRow101, "O").Value = "Wholesale and Retail Trade; Repair of Motor Vehicles and Motorcycles"
-                Case "08":  ws101.Cells(targetRow101, "O").Value = "Transportation and Storage"
-                Case "09":  ws101.Cells(targetRow101, "O").Value = "Accommodation and Food Service Activities"
-                Case "10": ws101.Cells(targetRow101, "O").Value = "Information and Communication"
-                Case "11": ws101.Cells(targetRow101, "O").Value = "Financial and Insurance Activities"
-                Case "12": ws101.Cells(targetRow101, "O").Value = "Real Estate Activities"
-                Case "13": ws101.Cells(targetRow101, "O").Value = "Professional, Scientific and Technical Activities"
-                Case "14": ws101.Cells(targetRow101, "O").Value = "Administrative and Support Service Activities"
-                Case "15": ws101.Cells(targetRow101, "O").Value = "Public Administration and Defence; Compulsory Social Security"
-                Case "16": ws101.Cells(targetRow101, "O").Value = "Education"
-                Case "17": ws101.Cells(targetRow101, "O").Value = "Human Health and Social Work Activities"
-                Case "18": ws101.Cells(targetRow101, "O").Value = "Arts, Entertainment and Recreation"
-                Case "19": ws101.Cells(targetRow101, "O").Value = "Other Service Activities"
-                Case "20": ws101.Cells(targetRow101, "O").Value = "Activities of Households as Employers; Undifferentiated Goods- and Services-Producing Activities of Households for own use"
-                Case "21": ws101.Cells(targetRow101, "O").Value = "Activities of Extraterritorial Organizations and Bodies"
-                Case Else: ws101.Cells(targetRow101, "O").Value = wsSource.Cells(i, "K").Value
+                Case "1":  ws102.Cells(targetRow102, "N").Value = "Agriculture, Forestry and Fishing"
+                Case "2":  ws102.Cells(targetRow102, "N").Value = "Mining and Quarrying"
+                Case "3":  ws102.Cells(targetRow102, "N").Value = "Manufacturing"
+                Case "4":  ws102.Cells(targetRow102, "N").Value = "Electricity, Gas, Steam and Air Conditioning Supply"
+                Case "5":  ws102.Cells(targetRow102, "N").Value = "Water Supply; Sewerage, Waste Management and Remediation Activities"
+                Case "6":  ws102.Cells(targetRow102, "N").Value = "Construction"
+                Case "7":  ws102.Cells(targetRow102, "N").Value = "Wholesale and Retail Trade; Repair of Motor Vehicles and Motorcycles"
+                Case "8":  ws102.Cells(targetRow102, "N").Value = "Transportation and Storage"
+                Case "9":  ws102.Cells(targetRow102, "N").Value = "Accommodation and Food Service Activities"
+                Case "10": ws102.Cells(targetRow102, "N").Value = "Information and Communication"
+                Case "11": ws102.Cells(targetRow102, "N").Value = "Financial and Insurance Activities"
+                Case "12": ws102.Cells(targetRow102, "N").Value = "Real Estate Activities"
+                Case "13": ws102.Cells(targetRow102, "N").Value = "Professional, Scientific and Technical Activities"
+                Case "14": ws102.Cells(targetRow102, "N").Value = "Administrative and Support Service Activities"
+                Case "15": ws102.Cells(targetRow102, "N").Value = "Public Administration and Defence; Compulsory Social Security"
+                Case "16": ws102.Cells(targetRow102, "N").Value = "Education"
+                Case "17": ws102.Cells(targetRow102, "N").Value = "Human Health and Social Work Activities"
+                Case "18": ws102.Cells(targetRow102, "N").Value = "Arts, Entertainment and Recreation"
+                Case "19": ws102.Cells(targetRow102, "N").Value = "Other Service Activities"
+                Case "20": ws102.Cells(targetRow102, "N").Value = "Activities of Households as Employers; Undifferentiated Goods- and Services-Producing Activities of Households for own use"
+                Case "21": ws102.Cells(targetRow102, "N").Value = "Activities of Extraterritorial Organizations and Bodies"
+                Case Else: ws102.Cells(targetRow102, "N").Value = wsSource.Cells(i, "K").Value
             End Select
             
-            ws101.Cells(targetRow101, "P").Value = wsSource.Cells(i, "L").Value
+            ws102.Cells(targetRow102, "O").Value = wsSource.Cells(i, "L").Value
             
-            '----- Columns Q / R / S / T  (remove decimals + null → 0) -----
-            ws101.Cells(targetRow101, "Q").Value = GetNumberOrZero(wsSource.Cells(i, "N").Value)
-            ws101.Cells(targetRow101, "R").Value = GetNumberOrZero(wsSource.Cells(i, "M").Value)
-            ws101.Cells(targetRow101, "S").Value = GetNumberOrZero(wsSource.Cells(i, "P").Value)
-            ws101.Cells(targetRow101, "T").Value = GetNumberOrZero(wsSource.Cells(i, "O").Value)
+            '----- Columns P / Q / R / S  (dates) -----
+            ws102.Cells(targetRow102, "P").Value = GetDateOrDefault(wsSource.Cells(i, "M").Value)
+            ws102.Cells(targetRow102, "P").NumberFormat = "DD/MM/YYYY"
             
-            '----- Columns U / V / W / X  (date format + null → Refresh!E8+1) -----
-            ws101.Cells(targetRow101, "U").Value = GetDateOrDefault(wsSource.Cells(i, "Q").Value)
-            ws101.Cells(targetRow101, "U").NumberFormat = "DD/MM/YYYY"
+            ws102.Cells(targetRow102, "Q").Value = GetDateOrDefault(wsSource.Cells(i, "N").Value)
+            ws102.Cells(targetRow102, "Q").NumberFormat = "DD/MM/YYYY"
             
-            ws101.Cells(targetRow101, "V").Value = GetDateOrDefault(wsSource.Cells(i, "R").Value)
-            ws101.Cells(targetRow101, "V").NumberFormat = "DD/MM/YYYY"
+            ws102.Cells(targetRow102, "R").Value = GetDateOrDefault(wsSource.Cells(i, "O").Value)
+            ws102.Cells(targetRow102, "R").NumberFormat = "DD/MM/YYYY"
             
-            ws101.Cells(targetRow101, "W").Value = GetDateOrDefault(wsSource.Cells(i, "S").Value)
-            ws101.Cells(targetRow101, "W").NumberFormat = "DD/MM/YYYY"
+            ws102.Cells(targetRow102, "S").Value = GetDateOrDefault(wsSource.Cells(i, "P").Value)
+            ws102.Cells(targetRow102, "S").NumberFormat = "DD/MM/YYYY"
             
-            ws101.Cells(targetRow101, "X").Value = GetDateOrDefault(wsSource.Cells(i, "T").Value)
-            ws101.Cells(targetRow101, "X").NumberFormat = "DD/MM/YYYY"
+            '----- Columns T / U / V / W  (numbers) -----
+            ws102.Cells(targetRow102, "T").Value = GetNumberOrZero(wsSource.Cells(i, "Q").Value)
+            ws102.Cells(targetRow102, "U").Value = GetNumberOrZero(wsSource.Cells(i, "R").Value)
+            ws102.Cells(targetRow102, "V").Value = GetNumberOrZero(wsSource.Cells(i, "S").Value)
+            ws102.Cells(targetRow102, "W").Value = GetNumberOrZero(wsSource.Cells(i, "T").Value)
             
-            '----- Column Y (remove decimals + null → 0) -----
-            ws101.Cells(targetRow101, "Y").Value = GetNumberOrZero(wsSource.Cells(i, "U").Value)
+            ws102.Cells(targetRow102, "X").Value = wsSource.Cells(i, "U").Value
             
-            '----- Column Z: Map Source V -----
+            '----- Column Y: Map Source V -----
             codeVal = Trim(CStr(wsSource.Cells(i, "V").Value & ""))
             Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "Z").Value = "Monthly"
-                Case "2": ws101.Cells(targetRow101, "Z").Value = "Quarterly"
-                Case "3": ws101.Cells(targetRow101, "Z").Value = "Semi-annually"
-                Case "4": ws101.Cells(targetRow101, "Z").Value = "Annually"
-                Case "5": ws101.Cells(targetRow101, "Z").Value = "Bullet Payment"
-                Case "6": ws101.Cells(targetRow101, "Z").Value = "Under liquidation"
-                Case Else: ws101.Cells(targetRow101, "Z").Value = wsSource.Cells(i, "V").Value
+                Case "1": ws102.Cells(targetRow102, "Y").Value = "Regularly renewable overdraft"
+                Case "2": ws102.Cells(targetRow102, "Y").Value = "Temporary overdraft"
+                Case "3": ws102.Cells(targetRow102, "Y").Value = "Overdrawn current account"
+                Case "4": ws102.Cells(targetRow102, "Y").Value = "Overdraft under liquidation"
+                Case Else: ws102.Cells(targetRow102, "Y").Value = wsSource.Cells(i, "V").Value
             End Select
             
-            ws101.Cells(targetRow101, "AA").Value = wsSource.Cells(i, "W").Value
-            ws101.Cells(targetRow101, "AB").Value = wsSource.Cells(i, "X").Value
+            '----- Columns Z / AA / AB / AC from Split of Source W -----
+            ws102.Cells(targetRow102, "Z").Value = w1
+            ws102.Cells(targetRow102, "AA").Value = GetNumberOrZero(w2)   ' number clean
+            ws102.Cells(targetRow102, "AB").Value = w3
+            ws102.Cells(targetRow102, "AC").Value = GetNumberOrZero(w4)   ' number clean
             
-            '----- Columns AC / AD / AE from Split of Source Y -----
-            codeVal = Trim(y1)
+            '----- Column AD: Y → Yes / N → No -----
+            codeVal = UCase(Trim(CStr(wsSource.Cells(i, "X").Value & "")))
             Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "AC").Value = "Less than three months"
-                Case "2": ws101.Cells(targetRow101, "AC").Value = "From three to less than six months"
-                Case "3": ws101.Cells(targetRow101, "AC").Value = "From six to less than nine months"
-                Case "4": ws101.Cells(targetRow101, "AC").Value = "From nine months to less than one year"
-                Case "5": ws101.Cells(targetRow101, "AC").Value = "More than one year"
-                Case Else: ws101.Cells(targetRow101, "AC").Value = y1
+                Case "Y": ws102.Cells(targetRow102, "AD").Value = "Yes"
+                Case "N": ws102.Cells(targetRow102, "AD").Value = "No"
+                Case Else: ws102.Cells(targetRow102, "AD").Value = wsSource.Cells(i, "X").Value
             End Select
             
-            ws101.Cells(targetRow101, "AD").Value = y2
-            ws101.Cells(targetRow101, "AE").Value = y3
+            '----- Columns AE / AF (numbers) -----
+            ws102.Cells(targetRow102, "AE").Value = GetNumberOrZero(wsSource.Cells(i, "Y").Value)
+            ws102.Cells(targetRow102, "AF").Value = GetNumberOrZero(wsSource.Cells(i, "Z").Value)
             
-            '----- Column AF: Map Source Z -----
-            codeVal = Trim(CStr(wsSource.Cells(i, "Z").Value & ""))
+            '----- Column AG: Map Source AA (day count) -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "AA").Value & ""))
             Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "AF").Value = "New Loan"
-                Case "2": ws101.Cells(targetRow101, "AF").Value = "Additional Loan"
-                Case "3": ws101.Cells(targetRow101, "AF").Value = "Joint Loan"
-                Case "4": ws101.Cells(targetRow101, "AF").Value = "Rescheduled or Settlement Loan"
-                Case Else: ws101.Cells(targetRow101, "AF").Value = wsSource.Cells(i, "Z").Value
+                Case "1":  ws102.Cells(targetRow102, "AG").Value = "Actual/365"
+                Case "2":  ws102.Cells(targetRow102, "AG").Value = "Actual/360"
+                Case "3":  ws102.Cells(targetRow102, "AG").Value = "Actual/Actual"
+                Case "4":  ws102.Cells(targetRow102, "AG").Value = "30/360"
+                Case "5":  ws102.Cells(targetRow102, "AG").Value = "30/360 (Euro)"
+                Case "6":  ws102.Cells(targetRow102, "AG").Value = "30/365"
+                Case "7":  ws102.Cells(targetRow102, "AG").Value = "30/360 (German)"
+                Case "8":  ws102.Cells(targetRow102, "AG").Value = "30/360 (US)"
+                Case "9":  ws102.Cells(targetRow102, "AG").Value = "Actual/364"
+                Case "10": ws102.Cells(targetRow102, "AG").Value = "Actual/366"
+                Case "11": ws102.Cells(targetRow102, "AG").Value = "Business/252"
+                Case Else: ws102.Cells(targetRow102, "AG").Value = wsSource.Cells(i, "AA").Value
             End Select
             
-            '----- Columns AG to AL from Split of Source AA -----
-            ' AG (remove decimals + null → 0)
-            ws101.Cells(targetRow101, "AG").Value = GetNumberOrZero(aa1)
+            ws102.Cells(targetRow102, "AH").Value = wsSource.Cells(i, "AB").Value
+            ws102.Cells(targetRow102, "AI").Value = wsSource.Cells(i, "AC").Value
             
-            ' AH (date format + null → Refresh!E8+1)
-            ws101.Cells(targetRow101, "AH").Value = GetDateOrDefault(aa2)
-            ws101.Cells(targetRow101, "AH").NumberFormat = "DD/MM/YYYY"
+            '----- Column AJ (number) -----
+            ws102.Cells(targetRow102, "AJ").Value = GetNumberOrZero(wsSource.Cells(i, "AD").Value)
             
-            ' AI / AJ (remove decimals + null → 0)
-            ws101.Cells(targetRow101, "AI").Value = GetNumberOrZero(aa3)
-            ws101.Cells(targetRow101, "AJ").Value = GetNumberOrZero(aa4)
-            
-            ' AK = aa5  →  If NULL then No / If Y then Yes / if N then No
-            codeVal = UCase(Trim(aa5))
+            '----- Column AK: Map Source AE -----
+            codeVal = Trim(CStr(wsSource.Cells(i, "AE").Value & ""))
             Select Case codeVal
-                Case "Y": ws101.Cells(targetRow101, "AK").Value = "Yes"
-                Case "N", "NULL", "": ws101.Cells(targetRow101, "AK").Value = "No"
-                Case Else: ws101.Cells(targetRow101, "AK").Value = aa5
+                Case "1": ws102.Cells(targetRow102, "AK").Value = "Granted but not used"
+                Case "2": ws102.Cells(targetRow102, "AK").Value = "Active"
+                Case "3": ws102.Cells(targetRow102, "AK").Value = "Suspended"
+                Case Else: ws102.Cells(targetRow102, "AK").Value = wsSource.Cells(i, "AE").Value
             End Select
             
-            ' AL = aa6  → Map
-            codeVal = Trim(aa6)
-            Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "AL").Value = "No change in the rate"
-                Case "2": ws101.Cells(targetRow101, "AL").Value = "Decrease in interest rate"
-                Case "3": ws101.Cells(targetRow101, "AL").Value = "Stop interest calculation"
-                Case "NULL": ws101.Cells(targetRow101, "AL").Value = "No change in the rate"
-                Case Else: ws101.Cells(targetRow101, "AL").Value = aa6
-            End Select
+            '----- Column AL (number) -----
+            ws102.Cells(targetRow102, "AL").Value = GetNumberOrZero(wsSource.Cells(i, "AF").Value)
             
-            '----- Column AM: Map Source AB -----
-            codeVal = Trim(CStr(wsSource.Cells(i, "AB").Value & ""))
-            Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "AM").Value = "Paid with installment value"
-                Case "2": ws101.Cells(targetRow101, "AM").Value = "Paid Separately every month"
-                Case "3": ws101.Cells(targetRow101, "AM").Value = "Paid Separately each three months"
-                Case "4": ws101.Cells(targetRow101, "AM").Value = "Paid Separately each six months"
-                Case "5": ws101.Cells(targetRow101, "AM").Value = "Paid Separately annually"
-                Case Else: ws101.Cells(targetRow101, "AM").Value = wsSource.Cells(i, "AB").Value
-            End Select
+            ws102.Cells(targetRow102, "AM").Value = wsSource.Cells(i, "AG").Value
+            ws102.Cells(targetRow102, "AN").Value = wsSource.Cells(i, "AH").Value
+            ws102.Cells(targetRow102, "AO").Value = wsSource.Cells(i, "AI").Value
+            ws102.Cells(targetRow102, "AP").Value = wsSource.Cells(i, "AJ").Value
             
-            '----- Column AN (remove decimals + null → 0) -----
-            ws101.Cells(targetRow101, "AN").Value = GetNumberOrZero(wsSource.Cells(i, "AC").Value)
+            '----- Columns AQ / AR / AS / AT (numbers) -----
+            ws102.Cells(targetRow102, "AQ").Value = GetNumberOrZero(wsSource.Cells(i, "AK").Value)
+            ws102.Cells(targetRow102, "AR").Value = GetNumberOrZero(wsSource.Cells(i, "AL").Value)
+            ws102.Cells(targetRow102, "AS").Value = GetNumberOrZero(wsSource.Cells(i, "AM").Value)
+            ws102.Cells(targetRow102, "AT").Value = GetNumberOrZero(wsSource.Cells(i, "AN").Value)
             
-            '----- Column AO: If Y then Yes / if N then No -----
-            codeVal = UCase(Trim(CStr(wsSource.Cells(i, "AD").Value & "")))
-            Select Case codeVal
-                Case "Y": ws101.Cells(targetRow101, "AO").Value = "Yes"
-                Case "N": ws101.Cells(targetRow101, "AO").Value = "No"
-                Case Else: ws101.Cells(targetRow101, "AO").Value = wsSource.Cells(i, "AD").Value
-            End Select
+            ws102.Cells(targetRow102, "AU").Value = wsSource.Cells(i, "AO").Value
             
-            ws101.Cells(targetRow101, "AP").Value = wsSource.Cells(i, "AE").Value
-            
-            '----- Column AQ: Map Source AF -----
-            codeVal = Trim(CStr(wsSource.Cells(i, "AF").Value & ""))
-            Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "AQ").Value = "Fixed"
-                Case "2": ws101.Cells(targetRow101, "AQ").Value = "Floating"
-                Case Else: ws101.Cells(targetRow101, "AQ").Value = wsSource.Cells(i, "AF").Value
-            End Select
-            
-            ws101.Cells(targetRow101, "AR").Value = wsSource.Cells(i, "AG").Value
-            
-            '----- Column AS: Map Source AH -----
-            codeVal = Trim(CStr(wsSource.Cells(i, "AH").Value & ""))
-            Select Case codeVal
-                Case "1":  ws101.Cells(targetRow101, "AS").Value = "Actual/365"
-                Case "2":  ws101.Cells(targetRow101, "AS").Value = "Actual/360"
-                Case "3":  ws101.Cells(targetRow101, "AS").Value = "Actual/Actual"
-                Case "4":  ws101.Cells(targetRow101, "AS").Value = "30/360"
-                Case "5":  ws101.Cells(targetRow101, "AS").Value = "30/360 (Euro)"
-                Case "6":  ws101.Cells(targetRow101, "AS").Value = "30/365"
-                Case "7":  ws101.Cells(targetRow101, "AS").Value = "30/360 (German)"
-                Case "8":  ws101.Cells(targetRow101, "AS").Value = "30/360 (US)"
-                Case "9":  ws101.Cells(targetRow101, "AS").Value = "Actual/364"
-                Case "10": ws101.Cells(targetRow101, "AS").Value = "Actual/366"
-                Case "11": ws101.Cells(targetRow101, "AS").Value = "Business/252"
-                Case Else: ws101.Cells(targetRow101, "AS").Value = wsSource.Cells(i, "AH").Value
-            End Select
-            
-            ws101.Cells(targetRow101, "AT").Value = wsSource.Cells(i, "AI").Value
-            ws101.Cells(targetRow101, "AU").Value = wsSource.Cells(i, "AJ").Value
-            ws101.Cells(targetRow101, "AV").Value = wsSource.Cells(i, "AK").Value
-            ws101.Cells(targetRow101, "AW").Value = wsSource.Cells(i, "AL").Value
-            ws101.Cells(targetRow101, "AX").Value = wsSource.Cells(i, "AM").Value
-            
-            '----- Column AY: Map Source AN -----
-            codeVal = Trim(CStr(wsSource.Cells(i, "AN").Value & ""))
-            Select Case codeVal
-                Case "1": ws101.Cells(targetRow101, "AY").Value = "Granted but not used"
-                Case "2": ws101.Cells(targetRow101, "AY").Value = "Active"
-                Case "3": ws101.Cells(targetRow101, "AY").Value = "Suspended"
-                Case Else: ws101.Cells(targetRow101, "AY").Value = wsSource.Cells(i, "AN").Value
-            End Select
-            
-            ws101.Cells(targetRow101, "AZ").Value = wsSource.Cells(i, "AO").Value
-            
-            '----- Column BA (remove decimals + null → 0) -----
-            ws101.Cells(targetRow101, "BA").Value = GetNumberOrZero(wsSource.Cells(i, "AP").Value)
-            
-            ws101.Cells(targetRow101, "BB").Value = wsSource.Cells(i, "AQ").Value
-            ws101.Cells(targetRow101, "BC").Value = wsSource.Cells(i, "AR").Value
-            ws101.Cells(targetRow101, "BD").Value = wsSource.Cells(i, "AS").Value
-            ws101.Cells(targetRow101, "BE").Value = wsSource.Cells(i, "AT").Value
-            ws101.Cells(targetRow101, "BF").Value = wsSource.Cells(i, "AU").Value
-            ws101.Cells(targetRow101, "BG").Value = wsSource.Cells(i, "AV").Value
-            ws101.Cells(targetRow101, "BH").Value = wsSource.Cells(i, "AW").Value
-            
-            '----- Column BI (remove decimals + null → 0) -----
-            ws101.Cells(targetRow101, "BI").Value = GetNumberOrZero(wsSource.Cells(i, "AX").Value)
-            
-            ws101.Cells(targetRow101, "BJ").Value = wsSource.Cells(i, "AY").Value
-            
-            '----- Columns BK & BL: Static -----
-            ws101.Cells(targetRow101, "BK").Value = "No customized schedule"
-            ws101.Cells(targetRow101, "BL").Value = "No customized schedule"
+            '----- Columns AV & AW: Static -----
+            ws102.Cells(targetRow102, "AV").Value = "No customized schedule"
+            ws102.Cells(targetRow102, "AW").Value = "No customized schedule"
             
             '----- Copy format -----
-            ws101.Rows(formatRow101).Copy
-            ws101.Rows(targetRow101).PasteSpecial Paste:=xlPasteFormats
+            ws102.Rows(formatRow102).Copy
+            ws102.Rows(targetRow102).PasteSpecial Paste:=xlPasteFormats
             Application.CutCopyMode = False
             
-            serial101 = serial101 + 1
-            targetRow101 = targetRow101 + 1
+            serial102 = serial102 + 1
+            targetRow102 = targetRow102 + 1
         End If
         
     Next i
@@ -370,7 +282,7 @@ Sub Populate_101_Loans()
     Application.Calculation = xlCalculationAutomatic
     Application.ScreenUpdating = True
     
-    MsgBox "101-Loans data populated successfully!", vbInformation
+    MsgBox "102-Overdraft data populated successfully!", vbInformation
 End Sub
 
 
@@ -432,7 +344,6 @@ Sub SplitJ(ByVal jValue As Variant, ByRef part1 As String, ByRef part2 As String
     s = Trim(CStr(jValue))
     If s = "" Then Exit Sub
     
-    ' Remove braces, colons, spaces, tabs
     s = Replace(s, "{", "")
     s = Replace(s, "}", "")
     s = Replace(s, ":", "")
@@ -441,7 +352,6 @@ Sub SplitJ(ByVal jValue As Variant, ByRef part1 As String, ByRef part2 As String
     
     If s = "" Then Exit Sub
     
-    ' Find the first non-digit (start of the letter part)
     startLetter = 0
     For i = 1 To Len(s)
         If Not IsNumeric(Mid(s, i, 1)) Then
